@@ -270,13 +270,18 @@ const RULE_TOKEN =
 
 const IDENTIFIER = /^[A-Za-z_][\w-]*$/
 
+/** `@import`, the spaces after it, and a path written without quotes, which holds characters the other rules would split. */
+const UNQUOTED_IMPORT = /(@import)([ \t]+)((?!['":])[^#}]*[^#}\s])/
+
 /**
  * One line of rule text, coloured as the VS Code grammar
  * (editors/vscode/syntaxes/warrant.tmLanguage.json) and the PhpStorm lexer
  * (editors/phpstorm/.../WarrantLexer.kt) colour it, so a rule on the site looks
  * the way it does in an editor:
  *
- * - keywords, `@include`, and the `! * =` operators as keywords;
+ * - keywords, `@include`, `@import`, and the `! * =` operators as keywords;
+ * - the path after `@import` written without quotes, which runs to a `#`, a
+ *   `}` or the end of the line, as a string;
  * - the schema or relation after `for`, past any `any of`, `all of` or `its`
  *   (except an `@include`'s, which lists abilities), the frame in
  *   `@column <frame>.<column>`, and the ability list of a
@@ -292,6 +297,20 @@ const IDENTIFIER = /^[A-Za-z_][\w-]*$/
  * within a line only.
  */
 function highlightRule(line: string): Token[] {
+  const importPath = UNQUOTED_IMPORT.exec(line)
+
+  if (importPath !== null) {
+    const [whole, directive = '', spaces = '', path = ''] = importPath
+
+    return [
+      ...highlightRule(line.slice(0, importPath.index)),
+      { text: directive, kind: 'keyword', weight: 600 },
+      { text: spaces, kind: 'text', weight: 400 },
+      { text: path, kind: 'string', weight: 400 },
+      ...highlightRule(line.slice(importPath.index + whole.length)),
+    ]
+  }
+
   const tokens: Token[] = []
 
   for (const text of line.match(RULE_TOKEN) ?? []) {
@@ -375,7 +394,7 @@ function ruleToken(text: string): Token {
 
   if (/^\s+$/.test(text)) return token('text')
   if (text.startsWith('#')) return token('comment')
-  if (text === '@include') return token('keyword', 600)
+  if (text === '@include' || text === '@import') return token('keyword', 600)
   if (text.startsWith('@') || text.startsWith(':') || text === '?') return token('variable', 500)
   if (RULE_KEYWORDS.has(text)) return token('keyword', 600)
   if (RULE_CONSTANTS.has(text)) return token('number')

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Highlight `@import` in rule text, and a path written after it without quotes.
+  The language server checks import paths, shows the files a path names on
+  hover, goes to them, and completes paths after `@import` and inside a
+  `warrant_import()` call.
 - Highlight schema constants written as `<schema>.<name>` in rule text. The
   language server colours a bare constant with semantic tokens.
 - Find the usages of a schema constant across the project's rule text from its

@@ -4,7 +4,7 @@ banner:
 title: Validation
 description: Checking rules before they reach a check, and the guarantee that makes it worth doing.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Rules stored as data can be wrong. A condition renamed on the schema, an ability

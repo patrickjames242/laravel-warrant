@@ -4,7 +4,7 @@ banner:
 title: Memoization and flushing
 description: When your provider is called, when the memo is dropped, and how to flush after a change.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Your provider is not called once per check. Warrant memoizes the rule set it

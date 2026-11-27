@@ -123,6 +123,22 @@ if can(read) they can comment
 @include requires_approval for view, edit
 ```
 
+A rule file, imports first:
+
+```warrant
+@import ./roles/editor
+@import /resources/rules/shared/tenancy
+@import @shared/billing
+
+when is_admin {
+    @import ./documents.admin
+}
+
+for documents {
+    if is_mine they can view
+}
+```
+
 ## Checks
 
 ```php
@@ -194,6 +210,7 @@ $file->schemaKeys();
 
 warrant($text, $bindings);                     // a BoundSyntax: text and its values, for rules() or Warrant::parse
 warrant_file(base_path('warrant/editor'));     // the same, read from a file, .warrant optional
+warrant_import('./rules/editor');              // an @import written in PHP, for rules() or the provider
 
 return [$ruleA, $textB, $builder];             // rules() joins a list of any of these
 ```
@@ -261,4 +278,5 @@ Warrant::flush();        // everyone
 'schemas'       => ['documents' => App\Warrant\DocumentSchema::class],
 'global'        => [App\Warrant\TenancySchema::class],   // searched in this order, no keys
 'register_gate' => true,
+'imports'       => ['base_path' => base_path(), 'aliases' => ['@shared' => base_path('resources/rules/shared')]],
 ```

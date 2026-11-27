@@ -6,7 +6,47 @@ The VS Code extension keeps its own changelog in `editors/vscode/CHANGELOG.md`.
 
 ## Unreleased
 
+### Added
+
+- `@import`. A rule file, or the text a schema's `rules()` or the rule provider
+  returns, can bring in the `for` blocks of another rule file, ahead of its own
+  rules: `@import ./roles/editor`. Imports come first, before every rule and
+  `for` block. A path's first character says how it is read: `./` and `../`
+  from the file the import is written in, `/` from the base path, and anything
+  else through an alias. Quotes are optional, `.warrant` may be left off, and a
+  directory imports its `index.warrant`. See
+  [importing rule files](docs/content/supplying-rules/imports.md).
+- An import inside a `when` block puts the block's condition on every rule the
+  file brings in, and an `otherwise` block its negation.
+- Each file is brought in once: a file two imports reach, and every file in a
+  cycle of imports, is brought in once per set of `when` conditions around it.
+- An imported file may hold blocks for any schema; each schema that imports it
+  takes its own.
+- An import's path may be a binding: `warrant('@import :roles', [...])`.
+- `warrant_import()`, an import written in PHP, relative to the file it is
+  called in, which `rules()` and the rule provider may return.
+- The `imports` config: `base_path`, which defaults to the application's root,
+  `aliases`, `directory_importer`, and `middleware`, which every imported file
+  passes through and which can put a file's rules under a condition with
+  `ImportedFile::wrappedInWhen()`. A package adds aliases with
+  `Warrant::importAlias()`.
+- The language server checks import paths, in rule text and in
+  `warrant_import()` calls, shows the files a path names on hover, goes to them,
+  and completes paths. The VS Code and PhpStorm plugins highlight `@import`.
+
+### Changed
+
+- A `.warrant` file holds only imports and `for` blocks: rules with no `for`
+  header in one are reported as `headerless-file`. Rule text in PHP may still
+  leave its header off.
+- A `:name` in rule text is called a binding throughout the code, messages and
+  docs.
+
 ### Removed
+
+- The language server's `# warrant-schema: <key>` comment. A `.warrant` file
+  names its schemas with `for` headers, and rule text in PHP takes its schema
+  from the schema class it is written in.
 
 - A constant no longer stands where an ability does. An ability list, an ability
   block header, an `@include`'s `for` list and a `can(...)` name abilities and

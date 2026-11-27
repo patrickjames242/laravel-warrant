@@ -44,6 +44,12 @@ its other packages and its extensions do not matter to it.
   of its own, as a PHP variable is.
 - **Go to definition** from a name to the constant or method that declares it,
   and from a frame name in `@column d2.id` to the `as d2` that names it.
+- **Imports.** An [`@import`](/supplying-rules/imports/), or the path a
+  `warrant_import()` call passes in PHP, is checked as you type: a path that
+  names no rule file is reported. Hover shows the files a path names, go to
+  definition opens the file, and completion offers `./`, `../`, `/` and the
+  aliases at the start of a path, and the directories and rule files in the
+  directory written so far after a `/`.
 - **Usages** of a condition, template, row relation, ability, constant or schema across the project's
   rule text, and every place a context key or frame name is written,
   which [PhpStorm](/editors/phpstorm/#renaming-and-finding-usages) and
@@ -131,6 +137,16 @@ an ability named by a computed constant, a constant whose value is an expression
 such as `'pay' . 'roll'`, or the required context of an ability attribute of your
 own. Its answer replaces the reading from source when it
 arrives. If the application cannot boot, the reading from source stands.
+
+Both readings also learn how imports find their files: the base path and the
+aliases. From source, the server reads them from `config/warrant.php` when they
+are strings or `base_path()` / `resource_path()` calls. The application knows
+every alias, those a package adds with `Warrant::importAlias()` included. So
+that the server never reports a mistake it cannot be sure of, a path matching
+no alias is not reported while some alias could not be read, and a directory
+with no `index.warrant` is not reported when the project imports directories
+with an importer of its own. With `vocabulary` set to `off`, no import is
+checked.
 
 The child process runs under the same PHP as the server, on the same machine, so
 it boots your application only where that PHP can: a version your project accepts,

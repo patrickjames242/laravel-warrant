@@ -39,6 +39,16 @@ return [
     // The model whose table holds your users, for userColumn(). Only read
     // when the user is not an Eloquent model.
     'user_model' => App\Models\User::class,
+
+    // How an @import finds the rule files it names.
+    'imports' => [
+        'base_path' => base_path(),
+        'aliases' => [
+            '@shared' => base_path('resources/rules/shared'),
+        ],
+        'directory_importer' => Warrant\DSL\Imports\IndexFileImporter::class,
+        'middleware' => [],
+    ],
 ];
 ```
 
@@ -113,6 +123,27 @@ A user with no row there, such as one from an external identity service, gets a
 `userColumn()` that matches nothing.
 
 See [conditions](/schemas/conditions/#the-users-row).
+
+## `imports`
+
+How an [`@import`](/supplying-rules/imports/) finds the rule files it names.
+
+- `base_path`: what a path starting with `/` is read from. The application's root
+  by default, so `@import /resources/rules/roles` reads
+  `resources/rules/roles.warrant`.
+- `aliases`: each alias, and the file or directory it stands for. A path that is
+  neither relative nor from the base path is read through an alias. An alias
+  starts with none of `.`, `/` and `:`. A package adds its own with
+  `Warrant::importAlias()`.
+- `directory_importer`: a class implementing `Warrant\DSL\Imports\IDirectoryImporter`,
+  which says what an import of a directory brings in. The default reads the
+  directory's `index.warrant`.
+- `middleware`: classes implementing `Warrant\DSL\Imports\IImportMiddleware`,
+  which every imported file passes through, in order.
+
+The [language server](/editors/language-server/) reads `base_path` and `aliases`
+from this file when they are strings or `base_path()` / `resource_path()` calls,
+and from the running application otherwise.
 
 ## Requirements
 

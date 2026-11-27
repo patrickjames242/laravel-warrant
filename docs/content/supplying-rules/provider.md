@@ -64,6 +64,7 @@ schema you were asked about:
 | --- | --- |
 | `string` | rule text — unscoped rules, or `for <schema>` rule sets |
 | `BoundSyntax` | rule text with its bindings, as `warrant()` and `warrant_file()` make |
+| `WarrantImport` | the rules of the files it [imports](/supplying-rules/imports/), as `warrant_import()` makes |
 | `WarrantSyntax` | already-parsed rule text, read the same way |
 | `RuleSetNode` | its rules |
 | a rule entry — a rule, an ability block, an `@include` | that one entry |
@@ -74,7 +75,10 @@ The forms nest and mix freely, so a list of strings, rule sets and single rules 
 fine. A rule set for another schema — a `RuleSetNode`, or a `for <schema>` header
 in rule text — is left out, so a provider can return a whole file covering every
 schema. A schema's own [`rules()`](/schemas/schema-policy/) is stricter: every
-rule set it returns must be for that schema.
+rule set written in the text it returns must be for that schema. The rule files
+either one [imports](/supplying-rules/imports/) may hold rule sets for any
+schema, of which only this schema's are taken, so one file can serve every
+schema that imports it.
 
 Returning nothing — `''`, `[]`, an empty collection or an empty set — is legitimate
 and means there are no rules for this resource, which denies everything.

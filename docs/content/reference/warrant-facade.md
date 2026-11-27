@@ -72,7 +72,12 @@ Warrant::impossibleAbilities($schema, ?Authenticatable $user = null): array;
 ```php
 Warrant::parse(warrant(string $syntax, array $bindings = [])): WarrantSyntax;
 Warrant::parseFile(string $path, array $bindings = []): WarrantSyntax;
+Warrant::importAlias(string $alias, string $path): void;
 ```
+
+`importAlias()` lets `$alias` stand for the rule file or directory at `$path` in
+every [`@import`](/supplying-rules/imports/), beside the aliases the config sets.
+A package calls it from its service provider.
 
 One `parse()` reads every form of rule text and returns a
 [`WarrantSyntax`](/reference/warrant-rule-set/) tree; `validate()` checks it, and
@@ -90,11 +95,13 @@ Warrant::parse('for documents { … } for folders { … }')->validate()->forSche
 
 Two global helpers hold rule text with the values for its bindings, as a
 `BoundSyntax`. `rules()`, a rule template or a derived condition may return one,
-and `parse()` reads one:
+and `parse()` reads one. A third writes an [import](/supplying-rules/imports/)
+in PHP, which `rules()` and the rule provider may return:
 
 ```php
 warrant(string $syntax, array $bindings = []): BoundSyntax;
 warrant_file(string $path, array $bindings = []): BoundSyntax;   // .warrant optional
+warrant_import(string $path): WarrantImport;                     // relative to the calling file
 
 return warrant('if in_team(:team) they can view', ['team' => $team]);
 Warrant::parse(warrant('is_owner or in_team(:team)', ['team' => $team]))->validate()->conditionExpression();

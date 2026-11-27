@@ -64,7 +64,9 @@ error, so [validate them](/supplying-rules/validation/) on write and in CI.
 
 ## In `.warrant` files
 
-A standalone file of `for <schema> { ... }` blocks, read from disk:
+A standalone file of `for <schema> { ... }` blocks, read from disk. A rule file
+names the schema of every rule in it, and may begin with
+[imports](/supplying-rules/imports/) of other rule files:
 
 ```warrant
 # warrant/editor.warrant
@@ -128,9 +130,11 @@ public function rules(RuleProviderContext $context): array
 }
 ```
 
-Only each file's blocks for the schema the provider was asked about apply. In
-production, cache the parse rather than reading and parsing per request, and
-return the parsed file:
+Only each file's blocks for the schema the provider was asked about apply.
+Rather than read every file, a provider or a schema's `rules()` can
+[import](/supplying-rules/imports/) the ones it needs with `warrant_import()`,
+which reads a path as an `@import` does. In production, cache the parse rather
+than reading and parsing per request, and return the parsed file:
 
 ```php
 $file = Cache::rememberForever(

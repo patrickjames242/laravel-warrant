@@ -22,8 +22,10 @@ return [$roleRules, $teamRules, 'if is_suspended they cannot *'];
 
 The rule provider may return rules for any schema. Only the rule sets for the
 schema it was asked about, and the rules with no `for` header, apply to it; the
-rest are left out. A schema's own [`rules()`](/schemas/schema-policy/) must hold
-only rules for that schema.
+rest are left out. The text a schema's own [`rules()`](/schemas/schema-policy/)
+returns must hold only rules for that schema; the rule files it
+[imports](/supplying-rules/imports/) may hold any schema's, of which only its
+own are taken.
 
 ## The shape most applications end up with
 

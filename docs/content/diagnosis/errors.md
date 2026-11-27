@@ -35,7 +35,9 @@ Representative messages:
 - `Unexpected character %s.`, or `Unexpected byte 0x%02X.` for a byte that is not valid UTF-8
 - `Unterminated string literal.`
 - `Invalid escape sequence "\%s"; only \', \", and \\ are allowed.`
-- `Expected 'context', 'column', 'sql', or 'include' after '@'.`, `Expected a context key after '@context'.`
+- `Expected 'context', 'column', 'sql', 'include', or 'import' after '@'.`, `Expected a context key after '@context'.`
+- ``Expected a path after '@import', such as `@import ./roles/editor`.``
+- ``An @import comes before every rule and `for` block, at the top of the text.``
 - `Expected 'can' or 'cannot' after 'they'.`
 - `Expected at least one 'they can ...' or 'they cannot ...' clause.`
 - `'because' may only follow a 'they cannot ...' clause, not 'they can ...'.`
@@ -165,6 +167,29 @@ Type guards:
 
 - `A rule set holds rules, ability blocks and includes, got %s.`
 - `Every can/cannot clause and @include outside an ability block names the abilities it applies to; the rules for [%s] hold one that names none.` (or `these rules hold one…` when no schema is known)
+
+### Imports
+
+Where an import stands, and whether its path names a rule file. The file itself
+is read when the rules are expanded, and a mistake in it opens with the chain of
+imports that reached it: `The rule file [%s], imported at [%s:%d] … has a mistake: …`.
+See [importing rule files](/supplying-rules/imports/).
+
+- `%s answered with an @import; only rule files, a schema's rules() and the rule provider bring in rule files.`: an import in what a template, a derived condition or a raw condition answers with.
+- `An @import brings in rules, so it cannot come before a condition.`
+- `` A `when` block holding an @import holds only imports. ``
+- ``A .warrant file holds only imports and `for` blocks, so each rule says which schema it is for.``
+- `A rule file brought in by @import has no bindings, since nothing passes it values; [:%s] has none.`
+- `An import path binding must resolve to a string, got %s.`
+- `The import [%s] names no rule file: there is no [%s.warrant] and no directory [%s].`
+- `The import [%s] names the directory [%s], which has no index.warrant.`
+- `No import alias matches [%s]; the aliases are %s. A path from the base path starts with /, and a relative one with ./ or ../.`
+- `The import [%s] is relative, but the text it is in belongs to no file. Import from the base path with a leading /, or through an alias.`
+- `The import [%s] is written for one kind of machine. Separate its parts with /, and start it with ./ or ../, with / for the base path, or with an alias.`
+
+An import middleware's condition is held to the rules of any condition, and a
+mistake in it names the middleware: `… of the import middleware [%s], on the rule file [%s]`.
+`%s wraps the file in [%s], which is not a condition.` and `%s wraps the file in a condition builder with no terms, which would hold for every row.` are an `InvalidArgumentException`.
 
 :::note[Two "unknown ability" messages]
 *is not declared by the schema* comes from validating a rule set. A different one
@@ -329,7 +354,7 @@ parent.
 ## Provider
 
 - `The rules() of schema [%s] returned a rule set for schema [%s]; a schema's own rules are all for it.`
-- `The rule provider returned %s; expected a rule set, a rule entry, a rule builder, rule text, or an iterable of them.` (also from a schema's `rules()`, an element of an iterable that holds no rules)
+- `The rule provider returned %s; expected a rule set, a rule entry, a rule builder, rule text, an import, or an iterable of them.` (also from a schema's `rules()`, an element of an iterable that holds no rules)
 
 The rule provider may return rule sets for any schema; those for a schema other
 than the one it was asked about are left out, not rejected.

@@ -7,8 +7,10 @@ sidebar:
   order: 7
 ---
 
-A `.warrant` file is a run of `for <schema> { ... }` blocks. With more than one
-block, the header and braces are mandatory on every one.
+A `.warrant` file is a run of `for <schema> { ... }` blocks, after any
+[imports](/supplying-rules/imports/) of other rule files. Every rule in it names
+its schema with a `for` header, and rules with none are reported. With more than
+one block, the header and braces are mandatory on every one.
 
 ```warrant
 # warrant/editor.warrant
