@@ -48,7 +48,7 @@ it('checks syntax only when no schema could be read', function () {
 });
 
 it('describes a condition, an ability and a schema on hover', function () {
-    [$text, $position] = positionOfBar("# warrant-schema: documents\nif is_ow|ner they can view");
+    [$text, $position] = positionOfBar("for documents {\nif is_ow|ner they can view\n}");
     [$workspace, $document] = openInFixture('rules.warrant', $text);
 
     expect(Hover::at($workspace, $document, $position)['contents']['value'])
@@ -348,7 +348,7 @@ function completionInserts(string $source, bool $snippets = true): array
 }
 
 it('opens the parentheses of a condition that takes arguments, with the cursor inside', function () {
-    $inserts = completionInserts("# warrant-schema: documents\nif |");
+    $inserts = completionInserts("for documents {\nif |\n}");
 
     expect($inserts['in_folder'])->toBe('in_folder($0)')
         ->and($inserts['in_team'])->toBe('in_team($0)')
@@ -356,14 +356,14 @@ it('opens the parentheses of a condition that takes arguments, with the cursor i
 });
 
 it('opens the parentheses of a template that takes arguments', function () {
-    $inserts = completionInserts("# warrant-schema: documents\n@include |");
+    $inserts = completionInserts("for documents {\n@include |\n}");
 
     expect($inserts['shared_with'])->toBe('shared_with($0)')
         ->and($inserts['owner_edits'])->toBe('owner_edits');
 });
 
 it('opens the row of a handle on a schema with rows, and never of a for header', function () {
-    $handle = completionInserts("# warrant-schema: documents\nif can(edit for |) they can view");
+    $handle = completionInserts("for documents {\nif can(edit for |) they can view\n}");
     $header = completionInserts('for |');
 
     expect($handle['folders'])->toBe('folders($0)')
@@ -372,6 +372,6 @@ it('opens the row of a handle on a schema with rows, and never of a for header',
 });
 
 it('leaves the parentheses alone when one follows the cursor, or the editor takes no snippets', function () {
-    expect(completionInserts("# warrant-schema: documents\nif in_f|(1) they can view")['in_folder'])->toBe('in_folder')
-        ->and(completionInserts("# warrant-schema: documents\nif |", snippets: false)['in_folder'])->toBe('in_folder');
+    expect(completionInserts("for documents {\nif in_f|(1) they can view\n}")['in_folder'])->toBe('in_folder')
+        ->and(completionInserts("for documents {\nif |\n}", snippets: false)['in_folder'])->toBe('in_folder');
 });

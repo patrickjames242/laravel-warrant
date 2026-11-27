@@ -92,19 +92,14 @@ Rule text with a `for` header names its own schema:
 Warrant::parse('for documents { if is_mine they can view }');
 ```
 
-Rule text with no header is checked against:
+Rule text with no header is checked against the schema whose class the string
+is written in. A `.warrant` file always has headers, since it holds only imports
+and `for` blocks.
 
-1. the schema a `# warrant-schema: <key>` comment in it names;
-2. otherwise, the schema whose class the string is written in.
-
-```warrant
-# warrant-schema: documents
-if is_mine they can view
-```
-
-Rule text with neither is still checked for syntax, and for the rules of the
-language that need no schema. Names are not looked up, so nothing is reported
-as unknown when the server cannot know which schema to ask.
+Rule text with no header written outside a schema class is still checked for
+syntax, and for the rules of the language that need no schema. Names are not
+looked up, so nothing is reported as unknown when the server cannot know which
+schema to ask.
 
 A name is looked up as Warrant looks it up at run time: in the schema the text is
 about, then in each global schema in the order `config/warrant.php` lists them.

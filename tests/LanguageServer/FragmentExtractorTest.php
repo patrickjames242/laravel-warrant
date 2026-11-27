@@ -23,12 +23,12 @@ function fragmentTexts(string $code, ?VocabularyIndex $index = null): array
     );
 }
 
-it('reads a .warrant file as one fragment, about the schema its marker names', function () {
-    $fragments = (new FragmentExtractor((new VocabularyIndex)->keyOf(...)))->extract('/x/rules.warrant', "# warrant-schema: docs\nthey can view");
+it('reads a .warrant file as one fragment, about no one schema, since its for headers name theirs', function () {
+    $fragments = (new FragmentExtractor((new VocabularyIndex)->keyOf(...)))->extract('/x/rules.warrant', "for docs {\n    they can view\n}");
 
     expect($fragments)->toHaveCount(1)
-        ->and($fragments[0]->text)->toBe("# warrant-schema: docs\nthey can view")
-        ->and($fragments[0]->schemaKey)->toBe('docs');
+        ->and($fragments[0]->text)->toBe("for docs {\n    they can view\n}")
+        ->and($fragments[0]->schemaKey)->toBeNull();
 });
 
 it('reads nothing from a file that is neither Warrant nor PHP', function () {

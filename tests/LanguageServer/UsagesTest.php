@@ -45,7 +45,7 @@ it('finds every use of a condition in the project, open documents included, and 
 
 it('reads an open document as the editor has it, not as it is on disk', function () {
     $path = 'resources/rules/documents.warrant';
-    [$workspace] = openInFixture($path, "# warrant-schema: documents\nif in_folder(1) they can view");
+    [$workspace] = openInFixture($path, "for documents {\nif in_folder(1) they can view\n}");
 
     expect(Usages::of($workspace, fixtureRoot().'/app/Schemas/DocumentSchema.php', 'isOwner')['usages'])
         ->not->toContain(fn (array $usage): bool => str_ends_with($usage['uri'], 'documents.warrant'));
@@ -122,7 +122,7 @@ it('searches a file created since the last search only once told the project\'s 
     expect(Usages::of($workspace, $schema, 'isOwner')['usages'])->toHaveCount(4);
 
     try {
-        file_put_contents($created, "# warrant-schema: documents\nif is_owner they can view");
+        file_put_contents($created, "for documents {\nif is_owner they can view\n}");
 
         expect(Usages::of($workspace, $schema, 'isOwner')['usages'])->toHaveCount(4);
 

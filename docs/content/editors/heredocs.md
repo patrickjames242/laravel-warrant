@@ -134,8 +134,7 @@ warrant('if is_mine they can view');
 
 Anything reading your source can check the first against a schema and cannot
 check the second. The [language server](/editors/language-server/) can check the
-second only when the string is written in the schema's own class, or carries a
-`# warrant-schema: documents` comment.
+second only when the string is written in the schema's own class.
 
 ## Where rule text in PHP is the right home
 

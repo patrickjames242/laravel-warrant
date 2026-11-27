@@ -46,14 +46,14 @@ final readonly class Fragment
     }
 
     /**
-     * The fragment that is all of $text, as a `.warrant` file is.
+     * The fragment that is all of $text, as a `.warrant` file is: about no one
+     * schema, since its `for` headers name each block's.
      *
      * @param string $text The whole file.
-     * @param string|null $schemaKey The schema it is about, when known.
      */
-    public static function whole(string $text, ?string $schemaKey = null): self
+    public static function whole(string $text): self
     {
-        return new self($text, [[0, 0, strlen($text)]], $schemaKey, 0, strlen($text));
+        return new self($text, [[0, 0, strlen($text)]], null, 0, strlen($text));
     }
 
     /**

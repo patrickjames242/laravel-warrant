@@ -27,10 +27,10 @@ use Warrant\DSL\Parsing\SyntaxProducerKind;
  * string that interpolates is not read, and neither is a string built up from
  * parts.
  *
- * Which schema the text's headerless rules are about is, in order: the one a
- * `# warrant-schema: <key>` comment in the text names, then the schema whose
- * class the string is written in, when the index knows it. A `for` header in the
- * text names its own.
+ * Which schema the text's headerless rules are about is the schema whose class
+ * the string is written in, when the index knows it. A `for` header in the text
+ * names its own. A `.warrant` file is about no one schema: its `for` headers
+ * name each block's.
  */
 final class FragmentExtractor
 {
@@ -94,7 +94,7 @@ final class FragmentExtractor
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
         if ($extension === 'warrant') {
-            return [Fragment::whole($text, self::markedSchema($text))];
+            return [Fragment::whole($text)];
         }
 
         if ($extension !== 'php') {
@@ -120,18 +120,6 @@ final class FragmentExtractor
             'php' => preg_match('/warrant|boundsyntax|ifraw|ifnotraw|derivedcondition|ruletemplate|function\s+rules\b/i', $text) === 1,
             default => false,
         };
-    }
-
-    /**
-     * The schema a `# warrant-schema: <key>` comment in $text names, or null.
-     *
-     * @param string $text Rule text.
-     */
-    public static function markedSchema(string $text): ?string
-    {
-        return preg_match('/^[ \t]*#[ \t]*warrant-schema:[ \t]*([A-Za-z_][A-Za-z0-9_-]*)/m', $text, $match) === 1
-            ? $match[1]
-            : null;
     }
 
     /**
@@ -224,7 +212,7 @@ final class FragmentExtractor
                 $class = $this->scopes[$i]['class'] ?? null;
 
                 $fragment = $fragment->about(
-                    self::markedSchema($fragment->text) ?? ($class === null || $this->schemaKeyOfClass === null ? null : ($this->schemaKeyOfClass)($class)),
+                    $class === null || $this->schemaKeyOfClass === null ? null : ($this->schemaKeyOfClass)($class),
                 );
 
                 /* Text written in a template or derived condition is that
