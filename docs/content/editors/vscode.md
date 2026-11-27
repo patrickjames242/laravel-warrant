@@ -46,11 +46,11 @@ for documents {
 closing label:
 
 ```php
-$rules = Warrant::parse(<<<'WARRANT'
+$rules = warrant(<<<'WARRANT'
     for documents {
         if is_mine they can view
     }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 ```
 
 **Rule-text arguments in PHP**: the first argument of `warrant()`,
@@ -222,11 +222,11 @@ do that on every save:
   "Warrant rule set": {
     "prefix": "warrant",
     "body": [
-      "Warrant::parse(<<<'WARRANT'",
+      "warrant(<<<'WARRANT'",
       "    for ${1:documents} {",
       "        $0",
       "    }",
-      "WARRANT)->validate()->ruleSet();"
+      "WARRANT);"
     ]
   }
 }

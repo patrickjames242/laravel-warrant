@@ -86,14 +86,14 @@ You can return any rule you want to for any entity in this global rule provider.
 ```php
 class DatabaseRuleProvider implements IRuleProvider
 {
-    public function rules(RuleProviderContext $context): RuleSetNode
+    public function rules(RuleProviderContext $context): mixed
     {
         if ($context->schemaKey === 'documents') {
-            return WarrantSyntax::parse('
+            return warrant('
                 if is_my_own_document or manages_team they can update
                 if is_document_locked and not is_admin they cannot update
                 if is_admin they can *
-            ')->validate()->scopedTo('documents');
+            ');
         }
 
         // ...

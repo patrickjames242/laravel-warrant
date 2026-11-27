@@ -64,7 +64,8 @@ one to name.
 | Answer | Meaning |
 | --- | --- |
 | a `string` | rule text, parsed as a condition expression, its bindings taking the method's parameters |
-| a `WarrantSyntax` | rule text you parsed, with bindings, holding a condition expression |
+| `warrant(…)` | rule text with the bindings you give it, holding a condition expression |
+| a `WarrantSyntax` | rule text you parsed, holding a condition expression |
 | `Build::condition()->…` | the expression the builder composed |
 | `Build::can(…)` / `Build::check(…)` | that `can(...)` or `check(...)` |
 | an expression node | used as it is |
@@ -100,18 +101,17 @@ A parameter `$teamId` is `:teamId` or `:team_id`. One the rule left off takes it
 default, and a variadic one is the list of every argument from there on. A binding
 that names no parameter is rejected when the condition is expanded, naming it.
 
-Only a string is bound this way. To bind a value that is not a parameter, parse the
-text with its bindings and return the `WarrantSyntax`, or return a `BoundSyntax`;
-either gives exactly the bindings it was made with:
+Only a string is bound this way. To bind a value that is not a parameter, return
+the text through `warrant()`, which gives exactly the bindings it was made with:
 
 ```php
 #[DerivedCondition]
-public function inTeamOrDefault(mixed $team): WarrantSyntax
+public function inTeamOrDefault(mixed $team): BoundSyntax
 {
-    return Warrant::parse(warrant('in_team(:team) or in_team(:fallback)', [
+    return warrant('in_team(:team) or in_team(:fallback)', [
         'team' => $team,
         'fallback' => config('teams.default'),
-    ]));
+    ]);
 }
 ```
 

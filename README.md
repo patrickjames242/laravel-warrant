@@ -170,14 +170,13 @@ class TimesheetSchema extends ModelSchema
 ```php
 namespace App\Warrant;
 
-use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
-use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
+use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\Rules\IRuleProvider;
 use Warrant\Rules\RuleProviderContext;
 
 class DatabaseRuleProvider implements IRuleProvider
 {
-    public function rules(RuleProviderContext $context): RuleSetNode
+    public function rules(RuleProviderContext $context): BoundSyntax
     {
         // Load the raw rule string + any binding values for this user/resource.
         [$syntax, $bindings] = MyRuleStore::for(
@@ -185,7 +184,7 @@ class DatabaseRuleProvider implements IRuleProvider
             resource: $context->schemaKey, // 'timesheets'
         );
 
-        return WarrantSyntax::parse($syntax, $bindings)->scopedTo($context->schemaKey);
+        return warrant($syntax, $bindings);
     }
 }
 ```

@@ -44,7 +44,6 @@ The important half. Two errors can come back, and both are worth surfacing
 verbatim:
 
 ```php
-use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\WarrantSyntaxException;
 

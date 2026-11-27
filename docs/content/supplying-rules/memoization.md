@@ -96,7 +96,7 @@ caching you need. Anything longer lived belongs in your provider, where you cont
 invalidation:
 
 ```php
-public function rules(RuleProviderContext $context): RuleSetNode
+public function rules(RuleProviderContext $context): BoundSyntax
 {
     $text = Cache::remember(
         "warrant.rules.{$context->schemaKey}",
@@ -104,7 +104,7 @@ public function rules(RuleProviderContext $context): RuleSetNode
         fn () => $this->fetchRuleText($context),
     );
 
-    return Warrant::parse($text)->validate()->scopedTo($context->schemaKey);
+    return warrant($text);
 }
 ```
 

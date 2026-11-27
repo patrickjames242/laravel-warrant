@@ -41,7 +41,7 @@ changes yet.
 **3. Write the rules and a provider** covering just that schema:
 
 ```php
-public function rules(RuleProviderContext $context): RuleSetNode|array
+public function rules(RuleProviderContext $context): mixed
 {
     return match ($context->schemaKey) {
         'documents' => $this->documentRules($context),

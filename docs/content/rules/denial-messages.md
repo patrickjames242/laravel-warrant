@@ -92,11 +92,9 @@ A closure can reach the language too, through a binding, since `because` itself
 takes only a literal:
 
 ```php
-use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
-
-WarrantSyntax::parse(warrant('if is_locked they cannot update because :msg', [
+warrant('if is_locked they cannot update because :msg', [
     'msg' => fn (WarrantDenialContext $c) => "You cannot edit {$c->target->title} while it is locked.",
-]))->validate()->rule();
+]);
 ```
 
 The context carries everything about the refusal:

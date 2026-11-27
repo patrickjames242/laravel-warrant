@@ -41,7 +41,7 @@ if scoped_to('projects', @context project_id, :region) they can view
 ```
 
 ```php
-WarrantSyntax::parse(warrant($syntax, ['region' => 'west']))->validate()->scopedTo('documents');
+warrant($syntax, ['region' => 'west']);
 ```
 
 That matters because bindings are strict. Every `:name` must have a value, and

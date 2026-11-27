@@ -44,6 +44,31 @@ const PHP_KEYWORDS = new Set([
   'match',
   'implements',
   'unless',
+  'private',
+  'protected',
+  'abstract',
+  'final',
+  'readonly',
+  'interface',
+  'trait',
+  'enum',
+  'case',
+  'default',
+  'else',
+  'foreach',
+  'as',
+  'throw',
+  'self',
+  'parent',
+  'string',
+  'int',
+  'float',
+  'array',
+  'mixed',
+  'void',
+  'iterable',
+  'callable',
+  'object',
 ])
 const SQL_KEYWORDS = new Set([
   'select',
@@ -63,48 +88,181 @@ const SQL_KEYWORDS = new Set([
 
 const TOKEN = /(\/\/.*|--.*|'[^']*'|"[^"]*"|@\w+|\$\w+|->|::|#\[|\w+|\s+|[^\w\s])/g
 
+/**
+ * A PHP token, read across lines: a heredoc or nowdoc whole (its label in group
+ * 3), a block or line comment, a quoted string with its escapes, or one of the
+ * shapes {@link TOKEN} reads.
+ */
+const PHP_TOKEN =
+  /<<<[ \t]*(['"]?)([A-Za-z_]\w*)\1\r?\n[\s\S]*?\r?\n[ \t]*\2\b|\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"|@\w+|\$\w+|->|::|#\[|\w+|\s+|[^\w\s]/g
+
+/** The calls whose rule-text argument is rule text, as the editor plugins read them. */
+const PARSING_CLASSES = new Set(['Warrant', 'WarrantSyntax', 'WarrantParser'])
+const RAW_BUILDER_METHOD = /^(?:if|andIf|orIf)(?:Not)?Raw$/
+
 /** Attributes on a PHP method whose returned string is rule text. */
-const RULE_TEXT_ATTRIBUTE = /#\[(RuleTemplate|DerivedCondition)\b/
+const RULE_TEXT_ATTRIBUTES = new Set(['RuleTemplate', 'DerivedCondition'])
 
 /**
  * A small tokenizer for the languages the site shows. PHP and SQL are coloured
  * by shape, which is enough for short, hand-written snippets and keeps the page
  * free of a full highlighter. Rule text is coloured by {@link highlightRule},
- * and so is a string a PHP method marked `#[RuleTemplate]` or
- * `#[DerivedCondition]` returns, as the editor plugins colour it.
+ * and so is rule text inside PHP wherever the editor plugins colour it: see
+ * {@link highlightPhp}.
  */
 export function highlight(source: string, language: Language): Line[] {
-  const lines = source.replace(/^\n/, '').replace(/\s+$/, '').split('\n')
+  const trimmed = source.replace(/^\n/, '').replace(/\s+$/, '')
+
+  if (language === 'php') return intoLines(highlightPhp(trimmed))
+
+  const lines = trimmed.split('\n')
 
   if (language === 'rule') return lines.map((line) => ({ tokens: highlightRule(line) }))
 
-  // Set from a rule-text attribute until the method under it returns a string.
-  let returnsRuleText = false
-
   return lines.map((line) => {
-    if (language === 'php' && line.includes('#[')) returnsRuleText = RULE_TEXT_ATTRIBUTE.test(line)
-
     let previous = ''
 
-    const tokens = (line.match(TOKEN) ?? []).flatMap((text): Token[] => {
-      if (returnsRuleText && previous === 'return' && /^['"]/.test(text)) {
-        returnsRuleText = false
-        previous = text
-        return ruleString(text)
-      }
+    const tokens = (line.match(TOKEN) ?? []).map((text): Token => {
       const token = classify(text, language, previous)
       if (!/^\s+$/.test(text)) previous = text
-      return [token]
+      return token
     })
 
     return { tokens }
   })
 }
 
+/**
+ * PHP source as tokens, read as a whole so a string, heredoc or comment may run
+ * over several lines. Rule text inside it is coloured as rule text where the
+ * editor plugins colour it (docs/content/editors/heredocs.md): a heredoc
+ * labelled `WARRANT`; the rule-text argument of `warrant()`, `Warrant::parse()`,
+ * `WarrantSyntax::parse()`, `WarrantParser::parse()` or a builder's raw
+ * methods, `ifRaw()` to `orIfNotRaw()`, passed first or as `syntax:`; and a
+ * string returned from `rules()` or from a `#[RuleTemplate]` or
+ * `#[DerivedCondition]` method, alone or inside a returned array.
+ */
+function highlightPhp(source: string): Token[] {
+  const tokens: Token[] = []
+  // The significant tokens read so far, latest last.
+  const before: string[] = []
+  const back = (distance: number): string => before[before.length - distance] ?? ''
+
+  let markedForRuleText = false
+  let methodReturnsRuleText = false
+  let openBrackets = 0
+  // How many brackets were open inside the array a rule-text method returns, or null outside one.
+  let returnedArrayDepth: number | null = null
+
+  for (const match of source.matchAll(PHP_TOKEN)) {
+    const text = match[0]
+    const label = match[2]
+
+    if (/^\s+$/.test(text)) {
+      tokens.push({ text, kind: 'text', weight: 400 })
+      continue
+    }
+
+    const isLiteral = label !== undefined || /^['"]/.test(text)
+
+    if (isLiteral && (label === 'WARRANT' || isRuleTextArgument(back) || (methodReturnsRuleText && isReturned(back, openBrackets, returnedArrayDepth)))) {
+      tokens.push(...(label === undefined ? ruleString(text) : ruleHeredoc(text)))
+    } else {
+      tokens.push(label !== undefined ? { text, kind: 'string', weight: 400 } : classify(text, 'php', back(1)))
+    }
+
+    if (back(1) === '#[' && RULE_TEXT_ATTRIBUTES.has(text)) markedForRuleText = true
+
+    /* A named method starts a new scope for what a return means; a closure does not. */
+    if (back(1) === 'function' && /^\w+$/.test(text)) {
+      methodReturnsRuleText = markedForRuleText || text === 'rules'
+      markedForRuleText = false
+    }
+
+    if (text === '[') {
+      openBrackets++
+      if (back(1) === 'return' && methodReturnsRuleText) returnedArrayDepth = openBrackets
+    } else if (text === ']') {
+      if (returnedArrayDepth === openBrackets) returnedArrayDepth = null
+      openBrackets--
+    }
+
+    before.push(text)
+  }
+
+  return tokens
+}
+
+/**
+ * Whether a string after the significant tokens `back` reads is the rule-text
+ * argument of a parsing call: passed first, or as `syntax:`.
+ */
+function isRuleTextArgument(back: (distance: number) => string): boolean {
+  const opensCallAt = back(1) === '(' ? 2 : back(1) === ':' && back(2) === 'syntax' && back(3) === '(' ? 4 : 0
+  if (opensCallAt === 0) return false
+
+  const name = back(opensCallAt)
+  const via = back(opensCallAt + 1)
+
+  if (name === 'warrant') return via !== '->' && via !== '::'
+  if (name === 'parse') return via === '::' && PARSING_CLASSES.has(back(opensCallAt + 2))
+  return RAW_BUILDER_METHOD.test(name) && (via === '->' || via === '::')
+}
+
+/**
+ * Whether a string after the significant tokens `back` reads is what a method
+ * returns: right after `return`, or an item of the array it returns.
+ */
+function isReturned(back: (distance: number) => string, openBrackets: number, returnedArrayDepth: number | null): boolean {
+  if (back(1) === 'return') return true
+  return returnedArrayDepth === openBrackets && (back(1) === '[' || back(1) === ',')
+}
+
 /** A PHP string literal holding rule text: its quotes as a string, its content as rule text. */
 function ruleString(literal: string): Token[] {
   const quote: Token = { text: literal.charAt(0), kind: 'string', weight: 400 }
-  return [quote, ...highlightRule(literal.slice(1, -1)), { ...quote }]
+  return [quote, ...ruleLines(literal.slice(1, -1)), { ...quote }]
+}
+
+/** A heredoc holding rule text: its opening and closing labels as a string, its body as rule text. */
+function ruleHeredoc(heredoc: string): Token[] {
+  const opener = heredoc.slice(0, heredoc.indexOf('\n'))
+  const closerStart = heredoc.lastIndexOf('\n') + 1
+  const body = heredoc.slice(opener.length + 1, closerStart - 1)
+
+  return [
+    { text: opener, kind: 'string', weight: 400 },
+    { text: '\n', kind: 'text', weight: 400 },
+    ...ruleLines(body),
+    { text: '\n', kind: 'text', weight: 400 },
+    { text: heredoc.slice(closerStart), kind: 'string', weight: 400 },
+  ]
+}
+
+/** Rule text that may run over several lines, each coloured by {@link highlightRule}. */
+function ruleLines(text: string): Token[] {
+  return text.split('\n').flatMap((line, n): Token[] => [
+    ...(n === 0 ? [] : [{ text: '\n', kind: 'text' as const, weight: 400 as const }]),
+    ...highlightRule(line),
+  ])
+}
+
+/** Tokens whose text may hold line breaks, as lines of tokens that do not. */
+function intoLines(tokens: Token[]): Line[] {
+  let current: Line = { tokens: [] }
+  const lines: Line[] = [current]
+
+  for (const token of tokens) {
+    token.text.split('\n').forEach((part, n) => {
+      if (n > 0) {
+        current = { tokens: [] }
+        lines.push(current)
+      }
+      if (part !== '') current.tokens.push({ ...token, text: part })
+    })
+  }
+
+  return lines
 }
 
 const RULE_TOKEN =
@@ -244,7 +402,7 @@ function classify(text: string, language: Exclude<Language, 'rule'>, previous: s
   const token = (kind: TokenKind, weight: Token['weight'] = 400): Token => ({ text, kind, weight })
 
   if (language === 'plain' || /^\s+$/.test(text)) return token('text')
-  if (text.startsWith('//') || text.startsWith('--')) return token('comment')
+  if (text.startsWith('//') || text.startsWith('--') || text.startsWith('/*')) return token('comment')
   if (/^['"]/.test(text)) return token('string')
 
   switch (language) {

@@ -15,12 +15,12 @@ Four homes are common, and they suit different things.
 Label the heredoc `WARRANT` and editors highlight it:
 
 ```php
-$rules = Warrant::parse(<<<'WARRANT'
+$rules = warrant(<<<'WARRANT'
     for documents {
         if is_mine or in_my_team they can view, update
         if is_locked they cannot update because 'This document is locked.'
     }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 ```
 
 Use the nowdoc form with quoted `'WARRANT'` unless you actually want PHP
@@ -46,7 +46,10 @@ Schema::create('role_rules', function (Blueprint $table) {
 ```
 
 ```php
-Warrant::parse($row->rules)->validate()->scopedTo($row->schema_key);
+return DB::table('role_rules')
+    ->where('schema_key', $context->schemaKey)
+    ->get()
+    ->map(fn ($row) => warrant("when has_role(:role) {\n{$row->rules}\n}", ['role' => $row->role]));
 ```
 
 The provider returns every row for the schema it is asked about, each inside a

@@ -112,9 +112,9 @@ Use the same key in the rule text header as in config, and prefer putting the
 header in the string:
 
 ```php
-Warrant::parse('for documents { if is_mine they can view }')->validate()->ruleSet();
+warrant('for documents { if is_mine they can view }');
 ```
 
 A header travels with the string, so editor tooling reading your source knows which
-schema to check the names against. Leaving the header off and supplying the schema
-from PHP with `scopedTo('documents')` leaves the string unchecked. It is still valid, just unverifiable from the outside.
+schema to check the names against. Leaving the header off, so the text takes its
+schema from wherever it is used, leaves the string unchecked. It is still valid, just unverifiable from the outside.

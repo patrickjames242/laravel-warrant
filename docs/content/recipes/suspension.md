@@ -83,14 +83,10 @@ user, check the suspension directly, or have your provider return an uncondition
 The same shape, narrower:
 
 ```php
-public function rules(RuleProviderContext $context): array|RuleSetNode
+public function rules(RuleProviderContext $context): string
 {
-    return [
-        WarrantSyntax::parse(
-            "if is_read_only they cannot update, delete, submit, approve
-             because 'Your account is limited to read-only access.'"
-        )->validate()->rule(),
-    ];
+    return "if is_read_only they cannot update, delete, submit, approve
+            because 'Your account is limited to read-only access.'";
 }
 ```
 

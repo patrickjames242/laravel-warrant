@@ -53,11 +53,11 @@ for documents {
 **A heredoc labelled `WARRANT`**, inside PHP:
 
 ```php
-$rules = Warrant::parse(<<<'WARRANT'
+$rules = warrant(<<<'WARRANT'
     for documents {
         if is_mine they can view
     }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 ```
 
 That works in VS Code and PhpStorm.

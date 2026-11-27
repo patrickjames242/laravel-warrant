@@ -111,7 +111,7 @@ rules, roles, or the provider mid-test needs a flush. See
 If your provider reads from storage, cache there, where you control invalidation:
 
 ```php
-public function rules(RuleProviderContext $context): RuleSetNode
+public function rules(RuleProviderContext $context): BoundSyntax
 {
     $text = Cache::remember(
         "warrant.rules.{$context->schemaKey}",
@@ -119,7 +119,7 @@ public function rules(RuleProviderContext $context): RuleSetNode
         fn () => $this->fetchRuleText($context),
     );
 
-    return WarrantSyntax::parse($text)->validate()->scopedTo($context->schemaKey);
+    return warrant($text);
 }
 ```
 

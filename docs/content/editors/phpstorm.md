@@ -43,11 +43,11 @@ for documents {
 **`WARRANT` heredocs in PHP**, wherever they stand:
 
 ```php
-$rules = Warrant::parse(<<<'WARRANT'
+$rules = warrant(<<<'WARRANT'
     for documents {
         if is_mine they can view
     }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 ```
 
 **Rule-text arguments**: the first argument of `warrant()`, `Warrant::parse()`,

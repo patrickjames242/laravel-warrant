@@ -135,7 +135,10 @@ Schema::create('role_rules', function (Blueprint $table) {
 ```
 
 ```php
-Warrant::parse($row->rules)->validate()->scopedTo($row->schema_key);
+return DB::table('role_rules')
+    ->where('schema_key', $context->schemaKey)
+    ->get()
+    ->map(fn ($row) => warrant("when has_role(:role) {\n{$row->rules}\n}", ['role' => $row->role]));
 ```
 
 ## Validating rules before saving them

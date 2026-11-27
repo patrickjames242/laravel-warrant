@@ -42,10 +42,10 @@ may be used any number of times, anywhere in the string, and array order is
 irrelevant:
 
 ```php
-WarrantSyntax::parse(warrant('
+warrant('
     if is_specific_user(:uid) they can view
     if delegated_to(:uid)     they can approve
-', ['uid' => $currentUserId]))->validate()->scopedTo('documents');
+', ['uid' => $currentUserId]);
 ```
 
 ## The rules bindings obey
@@ -58,9 +58,9 @@ anything. Only inline literals are restricted to scalars. Your condition receive
 it verbatim:
 
 ```php
-WarrantSyntax::parse(warrant('if in_teams(:teams) they can view', [
+warrant('if in_teams(:teams) they can view', [
     'teams' => ['sales', 'eng', 'ops'],
-]))->validate()->rule();
+]);
 ```
 
 ```php
@@ -106,7 +106,7 @@ A binding may also stand wherever an ability is written: in a `they can` or
 list is spliced into the list where the binding stands:
 
 ```php
-WarrantSyntax::parse(warrant('
+warrant('
     if is_editor they can view, :editing
     can they :reviewing { if is_reviewer they can }
     @include owned for :owning
@@ -116,7 +116,7 @@ WarrantSyntax::parse(warrant('
     'reviewing' => 'comment',
     'owning'    => ['view', 'delete'],
     'gate'      => 'approve',
-]))->validate()->scopedTo('documents');
+]);
 ```
 
 The first rule grants `view`, `update` and `archive`. Names and bindings mix
@@ -198,9 +198,9 @@ The body may also come from a binding or a string
 text:
 
 ```php
-WarrantSyntax::parse(warrant('if matches(@sql :q) they can view', [
+warrant('if matches(@sql :q) they can view', [
     'q' => 'select pay_period_id from settings limit 1',
-]))->validate()->rule();
+]);
 ```
 
 Note the one difference from `@context` and `@column`: a binding used as an `@sql`

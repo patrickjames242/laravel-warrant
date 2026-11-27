@@ -138,13 +138,9 @@ public function isTrashed(RowConditionContext $c): Builder
     return $c->query->whereNotNull($c->column('deleted_at'));
 }
 
-public function rules(RuleProviderContext $context): array|RuleSetNode
+public function rules(RuleProviderContext $context): string
 {
-    return [
-        WarrantSyntax::parse(
-            "if is_trashed they cannot update, submit, approve because 'This document is in the trash.'"
-        )->validate()->rule(),
-    ];
+    return "if is_trashed they cannot update, submit, approve because 'This document is in the trash.'";
 }
 ```
 

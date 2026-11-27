@@ -139,19 +139,19 @@ closure denial message, is parsed with its bindings and returned, and gives exac
 the bindings it was parsed with:
 
 ```php
-use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
+use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\Schema\Denials\WarrantDenialContext;
 
 #[RuleTemplate]
-public function inheritedFrom(string $relation): WarrantSyntax
+public function inheritedFrom(string $relation): BoundSyntax
 {
-    return Warrant::parse(warrant(
+    return warrant(
         'if is_child_of(:relation) they cannot because :why',
         [
             'relation' => $relation,
             'why' => fn (WarrantDenialContext $c) => "No access through {$relation}.",
         ],
-    ));
+    );
 }
 ```
 
@@ -177,14 +177,15 @@ abilities the `@include` supplies, from its `for` list, the block around it, or 
 `@include` that expanded the template it sits in:
 
 ```php
+use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\Schema\RuleTemplates\RuleTemplateContext;
 
 #[RuleTemplate]
-public function frozen(RuleTemplateContext $context): WarrantSyntax
+public function frozen(RuleTemplateContext $context): BoundSyntax
 {
-    return Warrant::parse(warrant('if is_frozen they cannot because :why', [
+    return warrant('if is_frozen they cannot because :why', [
         'why' => 'This document is frozen: no '.implode(' or ', $context->abilities).'.',
-    ]));
+    ]);
 }
 ```
 
@@ -204,11 +205,11 @@ each call's rules taking that ability alone, and `ability()` returns which one:
 
 ```php
 #[RuleTemplate(callOncePerAbility: true)]
-public function frozen(RuleTemplateContext $context): WarrantSyntax
+public function frozen(RuleTemplateContext $context): BoundSyntax
 {
-    return Warrant::parse(warrant('if is_frozen they cannot because :why', [
+    return warrant('if is_frozen they cannot because :why', [
         'why' => "You cannot {$context->ability()} a frozen document.",
-    ]));
+    ]);
 }
 ```
 
@@ -234,7 +235,8 @@ A template answers in whichever form it has its body, much as a
 | Answer | Example |
 |---|---|
 | rule text, its bindings taking the template's parameters | `'if is_child_of(:relation) they can'` |
-| a `WarrantSyntax` | `Warrant::parse(warrant('if is_child_of(:rel) they can', ['rel' => $rel]))` |
+| rule text with bindings of its own | `warrant('if is_child_of(:rel) they can', ['rel' => $rel])` |
+| a `WarrantSyntax` | `Warrant::parse('if is_owner they can')` |
 | a rule that names no abilities | `Build::rule()->if('is_owner')->theyCan()` |
 | headless entries, rules and `@include`s naming no abilities | `Build::ruleSet(fn ($rule) => $rule->include('requires_approval'))` |
 | an iterable of any of these, nested | `['if is_owner they can', [$include]]` |
@@ -271,11 +273,11 @@ alone would ban exactly those:
 
 ```php
 #[RuleTemplate]
-public function ancestor(int $depth): string|WarrantSyntax
+public function ancestor(int $depth): string|BoundSyntax
 {
     return $depth <= 0
         ? 'they can'
-        : Warrant::parse(warrant('@include ancestor(:next)', ['next' => $depth - 1]));
+        : warrant('@include ancestor(:next)', ['next' => $depth - 1]);
 }
 ```
 

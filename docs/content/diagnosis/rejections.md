@@ -36,7 +36,7 @@ The exception carries the source so you can log it:
 
 ```php
 try {
-    WarrantSyntax::parse($text)->validate()->scopedTo('documents');
+    WarrantSyntax::parse($text);
 } catch (WarrantSyntaxException $e) {
     logger()->error($e->getMessage(), [
         'source' => $e->source,

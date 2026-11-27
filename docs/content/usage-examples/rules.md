@@ -86,9 +86,7 @@ if assigned_to(null) they can claim
 Bindings keep runtime values out of the text:
 
 ```php
-use Warrant\Facades\Warrant;
-
-Warrant::parse(warrant('if in_team(:team) they can view', ['team' => $team]))->validate()->rule();
+warrant('if in_team(:team) they can view', ['team' => $team]);
 ```
 
 See [Values](/rules/values/).

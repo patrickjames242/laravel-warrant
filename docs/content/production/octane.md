@@ -37,7 +37,7 @@ class CachingRuleProvider implements IRuleProvider
 {
     private array $cache = [];
 
-    public function rules(RuleProviderContext $context): RuleSetNode
+    public function rules(RuleProviderContext $context): mixed
     {
         return $this->cache[$context->schemaKey] ??= $this->build($context);
     }

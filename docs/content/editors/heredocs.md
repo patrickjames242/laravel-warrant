@@ -16,14 +16,12 @@ A heredoc or nowdoc whose label is `WARRANT` is highlighted as rule text, whatev
 it is passed to:
 
 ```php
-use Warrant\Facades\Warrant;
-
-$rules = Warrant::parse(<<<'WARRANT'
+$rules = warrant(<<<'WARRANT'
     for documents {
         if is_mine or in_my_team they can view, update
         if is_locked they cannot update because 'This document is locked.'
     }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 ```
 
 This works in VS Code and PhpStorm.
@@ -40,7 +38,7 @@ use Warrant\Facades\Warrant;
 
 warrant('is_owner or in_team(:team)', ['team' => $team]);
 
-Warrant::parse('for documents { if is_mine they can view }')->validate()->ruleSet();
+Warrant::parse('for documents { if is_mine they can view }');
 
 Build::rule()->ifRaw('is_owner or is_admin')->theyCan('view');
 ```
@@ -86,17 +84,17 @@ literal early, and what follows is parsed as rule syntax:
 $team = "sales' they can *; if x";
 
 // Now the rule text says something you did not write.
-Warrant::parse(<<<WARRANT
+warrant(<<<WARRANT
     for documents { if in_team('{$team}') they can view }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 ```
 
 **Bindings exist for this**, and they accept any PHP value rather than only strings:
 
 ```php
-Warrant::parse(warrant(<<<'WARRANT'
+warrant(<<<'WARRANT'
     for documents { if in_team(:team) they can view }
-WARRANT, bindings: ['team' => $team]))->validate()->ruleSet();
+WARRANT, bindings: ['team' => $team]);
 ```
 
 See [passing values to conditions](/rules/values/).
@@ -109,13 +107,13 @@ heredoc indents with the surrounding code:
 ```php
 class DocumentRules
 {
-    public function forEditor(): RuleSetNode
+    public function forEditor(): BoundSyntax
     {
-        return Warrant::parse(<<<'WARRANT'
+        return warrant(<<<'WARRANT'
             for documents {
                 if is_mine they can view, update
             }
-            WARRANT)->validate()->ruleSet();
+            WARRANT);
     }
 }
 ```
@@ -126,19 +124,18 @@ Whitespace is insignificant in the language anyway, so this is purely cosmetic.
 
 ```php
 // Better: the header travels with the string.
-Warrant::parse(<<<'WARRANT'
+warrant(<<<'WARRANT'
     for documents { if is_mine they can view }
-WARRANT)->validate()->ruleSet();
+WARRANT);
 
 // Works, but the string is unverifiable from the outside.
-Warrant::parse('if is_mine they can view')->validate()->scopedTo('documents');
+warrant('if is_mine they can view');
 ```
 
 Anything reading your source can check the first against a schema and cannot
 check the second. The [language server](/editors/language-server/) can check the
 second only when the string is written in the schema's own class, or carries a
-`# warrant-schema: documents` comment. A header that disagrees with
-`scopedTo()` is an error, so there is no ambiguity in having both.
+`# warrant-schema: documents` comment.
 
 ## Where rule text in PHP is the right home
 
@@ -147,12 +144,12 @@ schema's own rules, the rules for a role that is part of the product rather
 than configuration.
 
 ```php
-public function rules(RuleProviderContext $context): array|RuleSetNode
+public function rules(RuleProviderContext $context): BoundSyntax
 {
-    return Warrant::parse(<<<'WARRANT'
+    return warrant(<<<'WARRANT'
         if is_suspended they cannot * because 'Your account is suspended.'
         if is_super_admin they can *
-    WARRANT)->validate()->ruleEntries();
+    WARRANT);
 }
 ```
 

@@ -15,15 +15,13 @@ pays for itself is three helpers of your own.
 ```php
 // tests/Support/Warrant.php
 
-use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
-use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\Facades\Warrant;
 use Warrant\Rules\RuleProviderContext;
 use Warrant\Rules\IRuleProvider;
 
 function bindRules(string $syntax, string $schemaKey = 'documents'): void
 {
-    bindProvidedRules(WarrantSyntax::parse($syntax)->validate()->scopedTo($schemaKey));
+    bindProvidedRules(warrant("for {$schemaKey} {\n{$syntax}\n}"));
 }
 
 function bindGroup(string $syntax): void
@@ -31,12 +29,12 @@ function bindGroup(string $syntax): void
     bindProvidedRules($syntax);
 }
 
-function bindProvidedRules(RuleSetNode|string $rules): void
+function bindProvidedRules(mixed $rules): void
 {
     app()->instance(IRuleProvider::class, new class($rules) implements IRuleProvider {
-        public function __construct(private RuleSetNode|string $rules) {}
+        public function __construct(private mixed $rules) {}
 
-        public function rules(RuleProviderContext $context): RuleSetNode|string
+        public function rules(RuleProviderContext $context): mixed
         {
             return $this->rules;
         }

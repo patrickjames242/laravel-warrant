@@ -117,17 +117,17 @@ When the hierarchy has a known small maximum, a
 
 ```php
 #[RuleTemplate]
-public function inheritedFrom(int $levels): string|WarrantSyntax
+public function inheritedFrom(int $levels): string|BoundSyntax
 {
     if ($levels <= 0) {
         return 'they cannot';
     }
 
-    return Warrant::parse(warrant(
+    return warrant(
         'if granted_directly they can
          @include inherited_from(:next)',
         ['next' => $levels - 1],
-    ));
+    );
 }
 ```
 

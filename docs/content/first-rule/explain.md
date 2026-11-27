@@ -56,13 +56,12 @@ Pass a closure instead of a string and it receives the denial context. In rule
 text, the closure arrives through a binding:
 
 ```php
-use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\Schema\Denials\WarrantDenialContext;
 
-WarrantSyntax::parse(warrant('if is_locked they cannot update because :msg', [
+warrant('if is_locked they cannot update because :msg', [
     'msg' => fn (WarrantDenialContext $c) =>
         "You cannot edit {$c->target->title} while it is locked.",
-]))->validate()->rule();
+]);
 ```
 
 ## When nothing granted it

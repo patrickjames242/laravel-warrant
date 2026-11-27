@@ -127,11 +127,11 @@ decide for itself when to stop. The base case has to be a PHP one:
 
 ```php
 #[RuleTemplate]
-public function ancestor(int $depth): string|WarrantSyntax
+public function ancestor(int $depth): string|BoundSyntax
 {
     return $depth <= 0
         ? 'they can'
-        : Warrant::parse(warrant('@include ancestor(:next)', ['next' => $depth - 1]));
+        : warrant('@include ancestor(:next)', ['next' => $depth - 1]);
 }
 ```
 
