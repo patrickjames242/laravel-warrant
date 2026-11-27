@@ -80,8 +80,8 @@ it('points into the .warrant file the text was read from', function () {
 
     expect($error->excerpt->file?->path)->toBe($path)
         ->and($error->getFile())->toBe($path)
-        ->and($error->getLine())->toBe(2)
-        ->and($error->excerpt->column())->toBe(9);
+        ->and($error->getLine())->toBe(3)
+        ->and($error->excerpt->column())->toBe(13);
 });
 
 it('points into the warrant() call that wrote the text, wherever that call is', function () {
@@ -128,13 +128,13 @@ it('lays out the lines around an error in the file, underlining all of what it i
     expect($error->excerpt->describe($error->reason, $error->hint))->toBe(<<<TEXT
         Condition [is_ownr] is declared by neither schema [re_file] nor any global schema.
 
-          --> {$path}:2:9
+          --> {$path}:3:13
               in the rules() of schema [ReFileSchema]
 
-          1 | if is_owner
-          2 |     and is_ownr
-            |         ^^^^^^^
-          3 | they can view
+          2 |     if is_owner
+          3 |         and is_ownr
+            |             ^^^^^^^
+          4 |     they can view
 
         Did you mean [is_owner]?
         TEXT);

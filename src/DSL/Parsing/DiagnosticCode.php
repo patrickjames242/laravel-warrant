@@ -194,7 +194,19 @@ enum DiagnosticCode: string
     /** A condition or rule template a global schema declares that a global listed before it declares too. */
     case DuplicateGlobalName = 'duplicate-global-name';
 
-    // -- imports: a path that names no rule file --------------------------------
+    // -- imports: where one may stand, and a path that names no rule file -------
+
+    /** An `@import` in text that answers for a rule template, a derived condition or a raw condition, which bring in no rule file. */
+    case ImportNotAllowedHere = 'import-not-allowed-here';
+
+    /** An `@import` before a condition, which holds no rules for it to bring in beside. */
+    case ImportBeforeExpression = 'import-before-expression';
+
+    /** A rule written in a `when` block of the prelude, which holds only imports. */
+    case ImportMixedWithRules = 'import-mixed-with-rules';
+
+    /** Rules with no `for` header, or a bare condition, in a `.warrant` file, which holds only imports and `for` blocks. */
+    case HeaderlessFile = 'headerless-file';
 
     /** An import path written with a `\` separator or a Windows drive, which reads only on one kind of machine. */
     case ImportPathNotPortable = 'import-path-not-portable';

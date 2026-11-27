@@ -5,6 +5,7 @@ namespace Warrant\Rules;
 use Illuminate\Contracts\Auth\Authenticatable;
 use InvalidArgumentException;
 use Warrant\Builders\WarrantRuleBuilder;
+use Warrant\DSL\Imports\ImportResolver;
 use Warrant\DSL\Parsing\ASTNodes\ExpandedSyntax;
 use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
@@ -58,8 +59,14 @@ final class RuleSetResolver
      */
     private array $usersByObject = [];
 
-    public function __construct(private readonly SchemaRegistry $registry)
-    {
+    /**
+     * @param ImportResolver $imports Where the imports the rules write are
+     *   looked for.
+     */
+    public function __construct(
+        private readonly SchemaRegistry $registry,
+        private readonly ImportResolver $imports,
+    ) {
     }
 
     /**
@@ -142,7 +149,7 @@ final class RuleSetResolver
             array_push($answers, ...$this->validated($provider->rules($context), SyntaxProducer::ruleProvider($schemaKey, $provider::class)));
         }
 
-        return ExpandedSyntax::expand($schemaKey, new ValidationInput($this->registry), ...$answers);
+        return ExpandedSyntax::expand($schemaKey, $this->validationInput(), ...$answers);
     }
 
     /**
@@ -208,7 +215,16 @@ final class RuleSetResolver
             }
         }
 
-        return [ValidSyntax::of($syntax, new ValidationInput($this->registry))];
+        return [ValidSyntax::of($syntax, $this->validationInput())];
+    }
+
+    /**
+     * What every answer is validated against: the registered schemas, and the
+     * application's import resolver.
+     */
+    private function validationInput(): ValidationInput
+    {
+        return new ValidationInput($this->registry, imports: $this->imports);
     }
 
     /**

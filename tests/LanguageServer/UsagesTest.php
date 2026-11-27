@@ -36,7 +36,7 @@ it('finds every use of a condition in the project, open documents included, and 
             'app/Schemas/DocumentSchema.php:51:47',
             'app/Schemas/DocumentSchema.php:61:15',
             'app/Schemas/DocumentSchema.php:68:15',
-            'resources/rules/documents.warrant:1:3',
+            'resources/rules/documents.warrant:1:7',
             'open.warrant:0:19',
         ])
         ->and($found['usages'][4]['range']['end'])->toBe(['line' => 0, 'character' => 27])
@@ -73,7 +73,7 @@ it('finds every use of an ability by the constant that declares it, and no names
 
     expect($found['kind'])->toBe('ability')
         ->and(usageStarts($found['usages']))->toBe([
-            'resources/rules/documents.warrant:1:27',
+            'resources/rules/documents.warrant:1:31',
             'open.warrant:0:23',
             'open.warrant:0:38',
         ])

@@ -27,7 +27,8 @@ final class WarrantServiceProvider extends ServiceProvider
             new SchemaRegistry(
                 (array) $app['config']->get('warrant.schemas', []),
                 array_values((array) $app['config']->get('warrant.global', [])),
-            )
+            ),
+            $app->make(ImportResolver::class),
         ));
 
         $this->app->singleton(ImportResolver::class, fn (Application $app): ImportResolver => new ImportResolver(

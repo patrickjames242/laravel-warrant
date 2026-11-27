@@ -6,6 +6,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Warrant\DSL\Imports\ImportResolver;
 use Warrant\DSL\Parsing\ASTNodes\ExpandedSyntax;
 use Warrant\Guard\WarrantGuard;
 use Warrant\Guard\UsersFilter;
@@ -35,9 +36,9 @@ class WarrantManager
 {
     private readonly RuleSetResolver $ruleSetResolver;
 
-    public function __construct(private readonly SchemaRegistry $registry)
+    public function __construct(private readonly SchemaRegistry $registry, ImportResolver $imports)
     {
-        $this->ruleSetResolver = new RuleSetResolver($registry);
+        $this->ruleSetResolver = new RuleSetResolver($registry, $imports);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Warrant\DSL\Parsing\ASTNodes;
 
 use InvalidArgumentException;
 use LogicException;
+use Warrant\DSL\Imports\ImportResolver;
 use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\DSL\Parsing\SyntaxSource;
@@ -97,18 +98,21 @@ readonly class WarrantSyntax
      *
      * What is checked is the text as written. The rules a template answers with
      * and the expression a derived condition answers with are texts of their
-     * own, checked when a guard expands the rules that name them.
+     * own, checked when a guard expands the rules that name them. An import's
+     * path is looked for, and what the file it names holds is checked when the
+     * rules are expanded.
      */
     public function validate(): ValidSyntax
     {
-        return ValidSyntax::of($this, new ValidationInput(Warrant::registry()));
+        return ValidSyntax::of($this, new ValidationInput(Warrant::registry(), imports: app(ImportResolver::class)));
     }
 
     /**
      * This syntax, validated as written against no schema, where none can be
      * looked up, as outside a running application. Names are not checked
-     * against any vocabulary; every rule of the language that needs none is,
-     * its bindings' values among them. Throws the first mistake.
+     * against any vocabulary, and import paths are not looked for; every rule
+     * of the language that needs neither is, its bindings' values among them.
+     * Throws the first mistake.
      */
     public function validateWithoutSchemas(): ValidSyntax
     {

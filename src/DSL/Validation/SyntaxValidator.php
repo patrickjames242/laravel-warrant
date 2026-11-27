@@ -83,6 +83,7 @@ final class SyntaxValidator
     use ValidatesBindings;
     use ValidatesConstants;
     use ValidatesExpressions;
+    use ValidatesImports;
     use ValidatesRuleEntries;
     use ValidatesWhenBlocks;
 
@@ -138,9 +139,9 @@ final class SyntaxValidator
 
     /**
      * Report every rule of the language the syntax breaks: its bindings first,
-     * then its rules and conditions against the schemas they belong to. A `for`
-     * header naming no schema is one, and the body under it gets no vocabulary
-     * checks.
+     * then its prelude, then its rules and conditions against the schemas they
+     * belong to. A `for` header naming no schema is one, and the body under it
+     * gets no vocabulary checks.
      */
     private function validate(): void
     {
@@ -149,6 +150,9 @@ final class SyntaxValidator
         $producer = $this->input->producer;
         $producerSchema = $producer?->schemaKey === null ? null : $this->input->catalog?->find($producer->schemaKey);
         $producerSchemaKey = $producer?->schemaKey;
+
+        $this->assertFileNamesItsSchemas();
+        $this->validatePrelude($producerSchema, $producerSchemaKey);
 
         $headerless = [];
 

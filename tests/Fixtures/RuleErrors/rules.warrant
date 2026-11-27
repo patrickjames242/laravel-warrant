@@ -1,3 +1,5 @@
-if is_owner
-    and is_ownr
-they can view
+for re_file {
+    if is_owner
+        and is_ownr
+    they can view
+}

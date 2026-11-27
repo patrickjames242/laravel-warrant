@@ -847,7 +847,7 @@ function withEntryValues(array $contextMap): array
  */
 function analyzedDiagnostics(string $source, ?ISchemaCatalog $catalog, ?string $schemaKey = null): array
 {
-    $analysis = WarrantParser::analyze($source, SyntaxProducer::editor('test.warrant', $schemaKey));
+    $analysis = WarrantParser::analyze($source, SyntaxProducer::editor('test.php', $schemaKey));
 
     return [...$analysis->diagnostics, ...mistakesOf($analysis->syntax, new ValidationInput($catalog, checkBindingValues: false))];
 }
@@ -920,7 +920,7 @@ expect()->extend('toEqualSyntax', function (mixed $expected) {
 function producedFor(WarrantSyntax $syntax, string $schemaKey, GenericMode $mode = GenericMode::Either): WarrantSyntax
 {
     $syntax->source->setProducer(match ($mode) {
-        GenericMode::Either => SyntaxProducer::editor('test.warrant', $schemaKey),
+        GenericMode::Either => SyntaxProducer::editor('test.php', $schemaKey),
         GenericMode::RequireNotGeneric => SyntaxProducer::schemaRules($schemaKey, ISchema::class),
         GenericMode::RequireGeneric => SyntaxProducer::ruleTemplate(
             $schemaKey,
