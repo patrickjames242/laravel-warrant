@@ -20,6 +20,9 @@ enum SyntaxProducerKind
     /** A schema's `#[DerivedCondition]` method, answering for a rule naming it. */
     case DerivedCondition;
 
+    /** A rule file an `@import` brought in. */
+    case Import;
+
     /** A condition builder's raw methods, `ifRaw()` to `orIfNotRaw()`. */
     case RawCondition;
 

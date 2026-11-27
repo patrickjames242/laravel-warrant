@@ -208,6 +208,9 @@ enum DiagnosticCode: string
     /** Rules with no `for` header, or a bare condition, in a `.warrant` file, which holds only imports and `for` blocks. */
     case HeaderlessFile = 'headerless-file';
 
+    /** A placeholder in a rule file an `@import` brought in, which nothing passes a value. */
+    case BindingInImportedFile = 'binding-in-imported-file';
+
     /** An import path written with a `\` separator or a Windows drive, which reads only on one kind of machine. */
     case ImportPathNotPortable = 'import-path-not-portable';
 

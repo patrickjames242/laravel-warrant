@@ -35,7 +35,9 @@ trait ExpandsWhenBlocks
      * are placed in the block's source with no text of their own; the condition
      * keeps its place at the `when`.
      *
-     * A block is grouping and nothing more, so it spends nothing of the trail.
+     * A block is grouping and nothing more, so it spends nothing of the trail's
+     * depth. The trail records which branch each body is under, since a rule
+     * file an `@import` there names is imported once under each set of branches.
      *
      * @return list<RuleNode>
      */
@@ -50,20 +52,40 @@ trait ExpandsWhenBlocks
         $condition = $this->expandExpression($block->condition, $schema, $schemaKey, $writtenIn, $trail);
 
         $rules = self::guarded(
-            $this->expandEntries($block->entries, $schema, $schemaKey, $trail),
+            $this->expandEntries($block->entries, $schema, $schemaKey, $trail->underWhenBranch(self::whenBranch($block, false))),
             $condition,
             $implied,
         );
 
         if ($block->otherwiseEntries !== null) {
             array_push($rules, ...self::guarded(
-                $this->expandEntries($block->otherwiseEntries, $schema, $schemaKey, $trail),
+                $this->expandEntries($block->otherwiseEntries, $schema, $schemaKey, $trail->underWhenBranch(self::whenBranch($block, true))),
                 new NotNode($condition, $implied),
                 $implied,
             ));
         }
 
         return $rules;
+    }
+
+    /**
+     * A name for one branch of $block that is the same each time its text is
+     * read: the rule file and offset it is written at. A file an `@import` brings
+     * in is read afresh each time, so its nodes are new objects each time; text
+     * with no file is read once, and its source names it.
+     *
+     * @param bool $otherwise Whether it is the `otherwise` branch.
+     */
+    private static function whenBranch(WhenBlockNode $block, bool $otherwise): string
+    {
+        $source = $block->location->source;
+
+        return sprintf(
+            '%s@%s%s',
+            $source->bound?->path ?? '#'.spl_object_id($source),
+            $block->location->span?->offset ?? '#'.spl_object_id($block),
+            $otherwise ? ' otherwise' : '',
+        );
     }
 
     /**

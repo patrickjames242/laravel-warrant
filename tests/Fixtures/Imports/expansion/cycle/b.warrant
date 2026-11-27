@@ -1,0 +1,5 @@
+@import ./a
+
+for course_sections {
+    they can publish
+}

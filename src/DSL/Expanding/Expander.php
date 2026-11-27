@@ -9,13 +9,16 @@ use Warrant\DSL\Expanding\Concerns\ExpandsAbilityBlocks;
 use Warrant\DSL\Expanding\Concerns\ExpandsCheckPredicates;
 use Warrant\DSL\Expanding\Concerns\ExpandsDerivedConditions;
 use Warrant\DSL\Expanding\Concerns\ExpandsExpressions;
+use Warrant\DSL\Expanding\Concerns\ExpandsImports;
 use Warrant\DSL\Expanding\Concerns\ExpandsRuleTemplates;
 use Warrant\DSL\Expanding\Concerns\ExpandsRules;
 use Warrant\DSL\Expanding\Concerns\ExpandsWhenBlocks;
 use Warrant\DSL\Expanding\Concerns\ReplacesBindingsAndConstants;
+use Warrant\DSL\Imports\ImportResolver;
 use Warrant\DSL\ISchemaCatalog;
 use Warrant\DSL\Parsing\ASTNodes\AbilityBlockNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\LiteralNode;
@@ -25,6 +28,7 @@ use Warrant\DSL\Parsing\ASTNodes\ValidSyntax;
 use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
 use Warrant\DSL\Parsing\SyntaxProducer;
+use Warrant\DSL\Parsing\SyntaxProducerKind;
 use Warrant\DSL\Validation\LanguageRuleMessages;
 use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
@@ -79,6 +83,7 @@ final class Expander
     use ExpandsCheckPredicates;
     use ExpandsDerivedConditions;
     use ExpandsExpressions;
+    use ExpandsImports;
     use ExpandsRules;
     use ExpandsRuleTemplates;
     use ExpandsWhenBlocks;
@@ -92,18 +97,20 @@ final class Expander
      *   against; the application's registry when null. The schemas whose
      *   templates and derived conditions are called come from the registry,
      *   since calling one needs the schema itself and not its vocabulary.
+     * @param ImportResolver|null $imports Where the files an `@import` names
+     *   are found; null for rules that import none.
      */
-    public function __construct(?ISchemaCatalog $catalog = null)
+    public function __construct(?ISchemaCatalog $catalog = null, private readonly ?ImportResolver $imports = null)
     {
         $this->catalog = $catalog ?? Warrant::registry();
     }
 
     /**
      * Expand the rules in $syntaxes that are about $schemaKey into rules alone,
-     * in order: ability blocks and when blocks opened up, every include
-     * replaced by what its template expands to, and every derived condition by
-     * the expression it answers with. Rules about any other schema are left
-     * out.
+     * in order: every import replaced by the rules the files it names bring in,
+     * ability blocks and when blocks opened up, every include replaced by what
+     * its template expands to, and every derived condition by the expression it
+     * answers with. Rules about any other schema are left out.
      *
      * @return list<RuleNode>
      */
@@ -114,10 +121,12 @@ final class Expander
             $schemaKey,
         ));
 
+        $this->startImports(...$syntaxes);
+
         $entries = [];
 
         foreach ($syntaxes as $syntax) {
-            array_push($entries, ...$this->eachWithBindingsAndConstantsReplaced($syntax->entriesFor($schemaKey), $schemaKey));
+            array_push($entries, ...$this->eachWithBindingsAndConstantsReplaced([...$syntax->prelude, ...$syntax->entriesFor($schemaKey)], $schemaKey));
         }
 
         return $this->expandTopLevelEntries($entries, $schema, $schemaKey);
@@ -173,6 +182,7 @@ final class Expander
             $rules = match (true) {
                 $entry instanceof AbilityBlockNode => $this->expandAbilityBlock($entry, $schema, $schemaKey, $trail),
                 $entry instanceof IncludeInvocationNode => $this->expandInclude($entry, $schema, $schemaKey, $trail),
+                $entry instanceof ImportNode => $this->expandImport($entry, $schema, $schemaKey, $trail),
                 $entry instanceof WhenBlockNode => $this->expandWhenBlock($entry, $schema, $schemaKey, $trail),
                 default => [$this->expandRule($entry, $schema, $schemaKey, $trail)],
             };
@@ -202,7 +212,7 @@ final class Expander
 
             throw new RuleValidationException(
                 $e instanceof RuleValidationException ? $e->diagnosticCode : DiagnosticCode::InvalidRule,
-                sprintf('%s answered with a mistake: %s', $producer->describe(), $reason),
+                sprintf($producer->kind === SyntaxProducerKind::Import ? '%s has a mistake: %s' : '%s answered with a mistake: %s', $producer->describe(), $reason),
                 $e instanceof RuleValidationException ? $e->excerpt : null,
                 $e,
                 $e instanceof RuleValidationException ? $e->span : null,

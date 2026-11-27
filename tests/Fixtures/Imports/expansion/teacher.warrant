@@ -1,0 +1,3 @@
+for course_sections {
+    if is_teacher they can view
+}

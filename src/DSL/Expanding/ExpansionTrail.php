@@ -32,8 +32,11 @@ final readonly class ExpansionTrail
     /**
      * @param list<string> $steps The expansions in progress, outermost first, as
      *   they read in an error.
+     * @param array<string, true> $whenBranches The `when` branches the entries
+     *   being expanded sit under, each named by {@see underWhenBranch()}. A rule
+     *   file is imported once under each set of them.
      */
-    private function __construct(public array $steps = [])
+    private function __construct(public array $steps = [], public array $whenBranches = [])
     {
     }
 
@@ -63,6 +66,14 @@ final readonly class ExpansionTrail
         return $this->entering("{$schema}.{$conditionKey}");
     }
 
+    /**
+     * The trail for the body of a `when` branch, named $branch.
+     */
+    public function underWhenBranch(string $branch): self
+    {
+        return new self($this->steps, [...$this->whenBranches, $branch => true]);
+    }
+
     private function entering(string $step): self
     {
         $deeper = [...$this->steps, $step];
@@ -79,7 +90,7 @@ final readonly class ExpansionTrail
             ));
         }
 
-        return new self($deeper);
+        return new self($deeper, $this->whenBranches);
     }
 
     /**

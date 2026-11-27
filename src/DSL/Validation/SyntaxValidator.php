@@ -145,9 +145,12 @@ final class SyntaxValidator
      */
     private function validate(): void
     {
-        $this->assertBindingsFit($this->syntax);
-
         $producer = $this->input->producer;
+
+        $producer?->kind === SyntaxProducerKind::Import
+            ? $this->assertImportedFileHasNoBindings()
+            : $this->assertBindingsFit($this->syntax);
+
         $producerSchema = $producer?->schemaKey === null ? null : $this->input->catalog?->find($producer->schemaKey);
         $producerSchemaKey = $producer?->schemaKey;
 

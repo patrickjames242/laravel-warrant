@@ -24,8 +24,10 @@ use Warrant\Schema\Types\Interfaces\IModelSchema;
  * schema's own `rules()` and the bound {@see IRuleProvider}, if any, answer with,
  * each validated as written ({@see ValidSyntax}) and then expanded together into
  * one {@see ExpandedSyntax}, the schema's first. The provider may answer with
- * rules for any schema, of which only this schema's are kept; the schema's own
- * rules must all be for it.
+ * rules for any schema, of which only this schema's are kept; the text the
+ * schema's own `rules()` answers with must all be for it. The rule files either
+ * of them imports may hold rule sets for any schema, of which only this
+ * schema's are kept, so one file can serve every schema that imports it.
  *
  * Each (schema, user) is resolved once and memoized for the life of the
  * resolver, which is the manager's: under PHP-FPM, one request. Long-lived
@@ -199,10 +201,18 @@ final class RuleSetResolver
             )),
         };
 
-        /* A schema's own rules are all about it. The names in another schema's
-           rule set would otherwise be caught only when one happens to be missing
+        /* The text a schema's own rules() answers with is all about it. A rule set
+           for another schema written there could never apply: that schema's rules
+           come from its own rules() and the provider, never from this one. Its
+           names would otherwise be caught only when one happens to be missing
            from this schema, and silently left out when both share the
-           vocabulary. */
+           vocabulary.
+
+           The rule files the text imports are not held to this. A file is shared:
+           each schema that imports it takes its own rule sets from it and leaves
+           the rest, so a rule set there for another schema applies wherever that
+           schema imports the file. Only the text written here is checked, and
+           text that only imports has no rule sets of its own. */
         if ($producer->kind === SyntaxProducerKind::SchemaRules) {
             foreach ($syntax->isSchemaScoped() ? $syntax->schemaKeys() : [] as $named) {
                 if ($named !== $producer->schemaKey) {

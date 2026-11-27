@@ -6,7 +6,9 @@ use InvalidArgumentException;
 use ReflectionException;
 use ReflectionMethod;
 use Warrant\DSL\Parsing\ASTNodes\ConditionNode;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
+use Warrant\DSL\Parsing\Positions\SourcePosition;
 use Warrant\DSL\Validation\GenericMode;
 
 /**
@@ -37,10 +39,12 @@ final readonly class SyntaxProducer
      * @param string|null $key The template or derived condition key.
      * @param string|null $methodName The schema method that answered.
      * @param string|null $providerClass The rule provider that answered.
-     * @param string|null $path The document the language server read.
-     * @param ConditionNode|IncludeInvocationNode|null $invokedBy The `@include`
-     *   or condition whose answer the syntax is, with the arguments it passed
-     *   in; null for the kinds nothing invokes.
+     * @param string|null $path The document the language server read, or the
+     *   rule file an `@import` brought in.
+     * @param ConditionNode|IncludeInvocationNode|ImportNode|null $invokedBy The
+     *   `@include` or condition whose answer the syntax is, with the arguments it
+     *   passed in, or the `@import` that brought the syntax's file in; null for
+     *   the kinds nothing invokes.
      */
     private function __construct(
         public SyntaxProducerKind $kind,
@@ -50,7 +54,7 @@ final readonly class SyntaxProducer
         public ?string $methodName = null,
         public ?string $providerClass = null,
         public ?string $path = null,
-        public ConditionNode|IncludeInvocationNode|null $invokedBy = null,
+        public ConditionNode|IncludeInvocationNode|ImportNode|null $invokedBy = null,
     ) {}
 
     public static function schemaRules(string $schemaKey, string $schemaClass): self
@@ -126,6 +130,18 @@ final readonly class SyntaxProducer
         return new self($kind, $schemaKey, $schemaClass, methodName: $methodName, path: $path);
     }
 
+    /**
+     * A rule file $importedBy brought in, for the expansion of schema
+     * $schemaKey. Its rules are that schema's, and the names in them are looked
+     * up in it.
+     *
+     * @param string $path The rule file's real path.
+     */
+    public static function import(string $schemaKey, string $path, ImportNode $importedBy): self
+    {
+        return new self(SyntaxProducerKind::Import, $schemaKey, path: $path, invokedBy: $importedBy);
+    }
+
     public static function rawCondition(): self
     {
         return new self(SyntaxProducerKind::RawCondition);
@@ -143,7 +159,7 @@ final readonly class SyntaxProducer
     /**
      * The nodes the `@include` or condition that invoked this passed in: its
      * arguments, as the caller wrote them. They are the caller's, placed where
-     * the caller produced them.
+     * the caller produced them. An `@import` passes none.
      *
      * @return list<\Warrant\DSL\Parsing\ASTNodes\INode>
      */
@@ -191,22 +207,49 @@ final readonly class SyntaxProducer
             SyntaxProducerKind::RuleProvider => 'The rule provider',
             SyntaxProducerKind::RuleTemplate => sprintf('Rule template [%s::%s]', $this->schemaClass, $this->methodName),
             SyntaxProducerKind::DerivedCondition => sprintf('Derived condition [%s::%s]', $this->schemaClass, $this->methodName),
+            SyntaxProducerKind::Import => sprintf('The rule file [%s], imported %s', $this->path, $this->importedAt()),
             SyntaxProducerKind::RawCondition => 'A raw condition',
             SyntaxProducerKind::Editor => sprintf('The rule text in [%s]', $this->path),
         };
     }
 
     /**
+     * Where the `@import` that brought this file in is written, and what brought
+     * that text in, back to what handed the first text over: `at [b.warrant:2],
+     * imported at [a.warrant:1] from the rules() of schema [X]`, or `on line 1
+     * of the rules() of schema [X]` for an import in a string.
+     */
+    private function importedAt(): string
+    {
+        $source = $this->invokedBy->location->source;
+        $span = $this->invokedBy->location->span;
+        $line = $source->bound === null || $span === null ? 1 : SourcePosition::at($source->bound->syntax, $span->offset)->line;
+        $importer = $source->producer();
+
+        if ($source->bound?->path === null) {
+            return sprintf('on line %d of %s', $line, $importer === null ? 'rule text' : lcfirst($importer->describe()));
+        }
+
+        $at = sprintf('at [%s:%d]', $source->bound->path, $line);
+
+        return match (true) {
+            $importer === null => $at,
+            $importer->kind === SyntaxProducerKind::Import => $at.', imported '.$importer->importedAt(),
+            default => $at.' from '.lcfirst($importer->describe()),
+        };
+    }
+
+    /**
      * Whether the rules this answered with name their abilities, under a `for`
      * header or not: a template's leave them to the `@include` that places them, a
-     * schema's rules and a rule provider's name them, and anything else may do
+     * schema's rules, a rule provider's and a rule file's name them, and anything else may do
      * either, so long as all of them do the same.
      */
     public function genericMode(): GenericMode
     {
         return match ($this->kind) {
             SyntaxProducerKind::RuleTemplate => GenericMode::RequireGeneric,
-            SyntaxProducerKind::SchemaRules, SyntaxProducerKind::RuleProvider => GenericMode::RequireNotGeneric,
+            SyntaxProducerKind::SchemaRules, SyntaxProducerKind::RuleProvider, SyntaxProducerKind::Import => GenericMode::RequireNotGeneric,
             default => GenericMode::Either,
         };
     }

@@ -1,0 +1,7 @@
+when is_teacher {
+    @import ./a
+}
+
+for course_sections {
+    they can view
+}

@@ -12,12 +12,31 @@ use Warrant\Schema\Vocabulary;
 
 /**
  * The checks on a text's prelude, and on what a rule file may hold: where an
- * import may stand, that a `when` block of the prelude holds only imports, and
- * that each import's path names a rule file. The file a path names is found,
+ * import may stand, that a `when` block of the prelude holds only imports,
+ * that each import's path names a rule file, and that a file brought in by an
+ * import has no placeholders. The file a path names is found,
  * never read: what it holds is checked when it is brought in.
  */
 trait ValidatesImports
 {
+    /**
+     * A rule file an `@import` brought in has no placeholders: nothing passes it
+     * values.
+     */
+    private function assertImportedFileHasNoBindings(): void
+    {
+        foreach ($this->syntax->children as $child) {
+            foreach (self::bindingsIn($child) as [$binding]) {
+                $this->fail(
+                    DiagnosticCode::BindingInImportedFile,
+                    sprintf('A rule file brought in by @import has no placeholders, since nothing passes it values; [:%s] has none.', $binding->name),
+                    $binding->location,
+                    'Write the value in the file, or read the file with warrant_file() and pass its values there.',
+                );
+            }
+        }
+    }
+
     /**
      * A rule file holds only its prelude and `for` blocks: rules with no header,
      * or a condition, belong to no schema it names.

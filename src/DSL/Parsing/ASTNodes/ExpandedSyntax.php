@@ -71,7 +71,7 @@ final readonly class ExpandedSyntax
             $schemaKey,
             array_map(
                 static fn (RuleNode $rule): ExpandedRule => new ExpandedRule($rule),
-                (new Expander($catalog))->expand($schemaKey, ...$syntaxes),
+                (new Expander($catalog, $input->imports))->expand($schemaKey, ...$syntaxes),
             ),
             $input,
         );
