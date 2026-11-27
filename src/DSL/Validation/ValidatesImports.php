@@ -21,13 +21,18 @@ use Warrant\Schema\Vocabulary;
 trait ValidatesImports
 {
     /**
-     * A rule file an `@import` brought in has no bindings: nothing passes it
-     * values.
+     * A rule file an `@import` brought in has no bindings written in it: nothing
+     * passes it values. A condition a middleware wrapped it in is a text of its
+     * own, whose bindings are checked against its own values.
      */
     private function assertImportedFileHasNoBindings(): void
     {
         foreach ([...$this->syntax->prelude, ...$this->syntax->children] as $child) {
             foreach (self::bindingsIn($child) as [$binding]) {
+                if ($binding->location->source !== $this->syntax->source) {
+                    continue;
+                }
+
                 $this->fail(
                     DiagnosticCode::BindingInImportedFile,
                     sprintf('A rule file brought in by @import has no bindings, since nothing passes it values; [:%s] has none.', $binding->name),

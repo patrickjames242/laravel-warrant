@@ -4,12 +4,14 @@ namespace Warrant\DSL\Expanding\Concerns;
 
 use Warrant\DSL\Expanding\Expander;
 use Warrant\DSL\Expanding\ExpansionTrail;
+use Warrant\DSL\Formatting\SyntaxShape;
 use Warrant\DSL\Parsing\ASTNodes\AndNode;
 use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
+use Warrant\DSL\Parsing\SyntaxProducerKind;
 use Warrant\Schema\Types\Interfaces\ISchema;
 
 /**
@@ -72,13 +74,28 @@ trait ExpandsWhenBlocks
      * A name for one branch of $block that is the same each time its text is
      * read: the rule file and offset it is written at. A file an `@import` brings
      * in is read afresh each time, so its nodes are new objects each time; text
-     * with no file is read once, and its source names it.
+     * with no file is read once, and its source names it. A block an import
+     * middleware builds is named by the middleware, the file and the condition.
      *
      * @param bool $otherwise Whether it is the `otherwise` branch.
      */
     private static function whenBranch(WhenBlockNode $block, bool $otherwise): string
     {
         $source = $block->location->source;
+        $producer = $source->producer();
+
+        /* A middleware builds its block afresh each time it wraps a file, so the
+           block is named by what makes it: the middleware, the file and the
+           condition, by its shape, since a condition built in code has no text. */
+        if ($producer?->kind === SyntaxProducerKind::ImportMiddleware) {
+            return sprintf(
+                '%s on %s: %s%s',
+                $producer->providerClass,
+                $producer->path,
+                json_encode(SyntaxShape::ofNode($block->condition)),
+                $otherwise ? ' otherwise' : '',
+            );
+        }
 
         return sprintf(
             '%s@%s%s',

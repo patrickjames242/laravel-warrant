@@ -23,6 +23,9 @@ enum SyntaxProducerKind
     /** A rule file an `@import` brought in. */
     case Import;
 
+    /** An import middleware, wrapping the rules of a file an `@import` brought in. */
+    case ImportMiddleware;
+
     /** A condition builder's raw methods, `ifRaw()` to `orIfNotRaw()`. */
     case RawCondition;
 

@@ -83,12 +83,19 @@ return [
         'base_path' => base_path(),
 
         // Alias => the file or directory it stands for. An alias starts with
-        // neither . nor /. A package can add its own with Warrant::importAlias().
+        // none of . / and :. A package can add its own with Warrant::importAlias().
         'aliases' => [
             // '@shared' => base_path('resources/rules/shared'),
         ],
 
         // A class implementing Warrant\DSL\Imports\IDirectoryImporter.
         'directory_importer' => Warrant\DSL\Imports\IndexFileImporter::class,
+
+        // Classes implementing Warrant\DSL\Imports\IImportMiddleware, which
+        // every imported file passes through, in this order: to guard the
+        // rules of some files with a condition, say.
+        'middleware' => [
+            // App\Warrant\GuardAdminRuleFiles::class,
+        ],
     ],
 ];

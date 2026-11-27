@@ -38,7 +38,8 @@ final readonly class SyntaxProducer
      *   schema answers for.
      * @param string|null $key The template or derived condition key.
      * @param string|null $methodName The schema method that answered.
-     * @param string|null $providerClass The rule provider that answered.
+     * @param string|null $providerClass The rule provider that answered, or the
+     *   import middleware.
      * @param string|null $path The document the language server read, or the
      *   rule file an `@import` brought in.
      * @param ConditionNode|IncludeInvocationNode|ImportNode|null $invokedBy The
@@ -142,6 +143,18 @@ final readonly class SyntaxProducer
         return new self(SyntaxProducerKind::Import, $schemaKey, path: $path, invokedBy: $importedBy);
     }
 
+    /**
+     * Text an import middleware wrote around the rule file at $path, for the
+     * expansion of schema $schemaKey: a condition it puts the file's rules
+     * under, whose names are looked up in that schema.
+     *
+     * @param string $middlewareClass The middleware.
+     */
+    public static function importMiddleware(string $schemaKey, string $middlewareClass, string $path): self
+    {
+        return new self(SyntaxProducerKind::ImportMiddleware, $schemaKey, providerClass: $middlewareClass, path: $path);
+    }
+
     public static function rawCondition(): self
     {
         return new self(SyntaxProducerKind::RawCondition);
@@ -208,6 +221,7 @@ final readonly class SyntaxProducer
             SyntaxProducerKind::RuleTemplate => sprintf('Rule template [%s::%s]', $this->schemaClass, $this->methodName),
             SyntaxProducerKind::DerivedCondition => sprintf('Derived condition [%s::%s]', $this->schemaClass, $this->methodName),
             SyntaxProducerKind::Import => sprintf('The rule file [%s], imported %s', $this->path, $this->importedAt()),
+            SyntaxProducerKind::ImportMiddleware => sprintf('The import middleware [%s], on the rule file [%s]', $this->providerClass, $this->path),
             SyntaxProducerKind::RawCondition => 'A raw condition',
             SyntaxProducerKind::Editor => sprintf('The rule text in [%s]', $this->path),
         };

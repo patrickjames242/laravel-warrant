@@ -147,9 +147,14 @@ final class SyntaxValidator
     {
         $producer = $this->input->producer;
 
-        $producer?->kind === SyntaxProducerKind::Import
-            ? $this->assertImportedFileHasNoBindings()
-            : $this->assertBindingsFit($this->syntax);
+        /* A rule file an import brought in has none of its own; a condition a
+           middleware wrapped it in is a text of its own, and may. */
+        if ($producer?->kind === SyntaxProducerKind::Import) {
+            $this->assertImportedFileHasNoBindings();
+            $this->assertBindingsFit($this->syntax, ofItsOwnText: false);
+        } else {
+            $this->assertBindingsFit($this->syntax);
+        }
 
         $producerSchema = $producer?->schemaKey === null ? null : $this->input->catalog?->find($producer->schemaKey);
         $producerSchemaKey = $producer?->schemaKey;

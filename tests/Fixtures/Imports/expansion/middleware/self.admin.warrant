@@ -1,0 +1,5 @@
+@import ./self.admin
+
+for course_sections {
+    they can view
+}

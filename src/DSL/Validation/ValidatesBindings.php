@@ -39,15 +39,18 @@ trait ValidatesBindings
      * them: every binding has a value, every value given is used, and an
      * `@sql` body, a denial message, an ability list, the ability a `can(...)`
      * asks about or an import's path has a value that can stand there.
+     *
+     * @param bool $ofItsOwnText Whether the bindings written in $syntax's own
+     *   text are checked, or only those of other texts its nodes came from.
      */
-    private function assertBindingsFit(WarrantSyntax $syntax): void
+    private function assertBindingsFit(WarrantSyntax $syntax, bool $ofItsOwnText = true): void
     {
         if (! $this->input->checkBindingValues) {
             return;
         }
 
-        $sources = [spl_object_id($syntax->source) => $syntax->source];
-        $bindingsBySource = [spl_object_id($syntax->source) => []];
+        $sources = $ofItsOwnText ? [spl_object_id($syntax->source) => $syntax->source] : [];
+        $bindingsBySource = $ofItsOwnText ? [spl_object_id($syntax->source) => []] : [];
 
         /* A prelude's `when` conditions may hold bindings, as any condition may,
            and so may its imports' paths. */
@@ -55,6 +58,11 @@ trait ValidatesBindings
 
         foreach ($bindings as [$binding, $slot]) {
             $source = $binding->location->source;
+
+            if (! $ofItsOwnText && $source === $syntax->source) {
+                continue;
+            }
+
             $sources[spl_object_id($source)] = $source;
             $bindingsBySource[spl_object_id($source)][] = [$binding, $slot];
         }

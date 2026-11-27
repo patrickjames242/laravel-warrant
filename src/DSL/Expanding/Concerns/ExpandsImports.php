@@ -4,6 +4,7 @@ namespace Warrant\DSL\Expanding\Concerns;
 
 use LogicException;
 use Warrant\DSL\Expanding\ExpansionTrail;
+use Warrant\DSL\Imports\ImportedFile;
 use Warrant\DSL\Parsing\ASTNodes\BindingNode;
 use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
@@ -56,6 +57,8 @@ trait ExpandsImports
      *
      * Each file is read, parsed and validated afresh, as the file $import
      * imported, so a mistake in it names the chain of imports that reached it.
+     * It then passes through each import middleware in turn, and what they
+     * answer with, when it is not the file as read, is validated as the file is.
      * A file already imported under the same `when` branches in this expansion
      * is skipped, so a cycle of imports ends with each file in it imported once.
      *
@@ -78,10 +81,19 @@ trait ExpandsImports
             $this->markImported($file, $trail->whenBranches);
 
             $producer = SyntaxProducer::import($schemaKey, $file, $import);
-            $valid = self::validateAnswer($producer, fn (): ValidSyntax => ValidSyntax::of(
+            $input = new ValidationInput($this->catalog, imports: $imports);
+            $read = self::validateAnswer($producer, fn (): ValidSyntax => ValidSyntax::of(
                 WarrantParser::parse(BoundSyntax::fromFile($file), $producer),
-                new ValidationInput($this->catalog, imports: $imports),
+                $input,
             ));
+
+            $syntax = $read;
+
+            foreach ($imports->middleware() as $middleware) {
+                $syntax = $middleware->handle(new ImportedFile($file, $path, $schemaKey, $import, $syntax, $middleware::class));
+            }
+
+            $valid = $syntax === $read ? $read : self::validateAnswer($producer, fn (): ValidSyntax => ValidSyntax::of($syntax, $input));
 
             array_push($rules, ...$this->expandEntries(
                 $this->eachWithBindingsAndConstantsReplaced([...$valid->prelude, ...$valid->entriesFor($schemaKey)], $schemaKey),

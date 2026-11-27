@@ -23,6 +23,14 @@ final class SyntaxShape
         ];
     }
 
+    /**
+     * The shape of $node, as {@see of()} gives each node of a syntax.
+     */
+    public static function ofNode(INode $node): mixed
+    {
+        return self::shapeOf($node);
+    }
+
     private static function shapeOf(mixed $value): mixed
     {
         if (is_array($value)) {

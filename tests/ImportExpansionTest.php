@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/Support/TestSupport.php';
 
+use Warrant\Builders\Build;
 use Warrant\DSL\Imports\ImportResolver;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
@@ -10,6 +11,10 @@ use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
 use Warrant\Rules\IRuleProvider;
 use Warrant\Rules\RuleProviderContext;
+use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsAdminFiles;
+use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsEveryFile;
+use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsInEveryForm;
+use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsWithATypo;
 use Warrant\Tests\Fixtures\Imports\Expansion\Php\ImportsElsewhere;
 use Warrant\WarrantManager;
 
@@ -191,5 +196,89 @@ it('points a warrant_import() path that names no file at the string in the call'
         ->and($error->getFile())->toBe(__FILE__)
         ->and($error->getLine())->toBe($line)
         ->and($error->excerpt->column())->toBe(strpos((string) file(__FILE__)[$line - 1], "'/missing'") + 2);
+});
+
+// -- middleware -------------------------------------------------------------------
+
+/**
+ * Run every imported file through $middleware, in order.
+ *
+ * @param list<class-string> $middleware
+ */
+function useImportMiddleware(array $middleware): void
+{
+    config()->set('warrant.imports.middleware', $middleware);
+    app()->forgetInstance(ImportResolver::class);
+    useWarrantSchemas(['course_sections' => WarrantTestSchema::class, 'other_sections' => WarrantScopedModelSchema::class]);
+}
+
+it('passes each imported file through middleware, which can guard its rules and the files it imports', function () {
+    useImportMiddleware([GuardsAdminFiles::class]);
+
+    expect(importedRules("@import /middleware/documents.admin\n@import /middleware/documents"))->toBe([
+        'if is_advisor and is_teacher they can view',
+        'if is_advisor they can create',
+        'they can publish',
+    ]);
+});
+
+it('runs middleware in the order configured, each on what the one before it answered with', function () {
+    useImportMiddleware([GuardsAdminFiles::class, GuardsEveryFile::class]);
+
+    expect(importedRules('@import /middleware/documents.admin'))->toBe([
+        'if is_teacher and is_advisor and is_teacher and is_teacher they can view',
+        'if is_teacher and is_advisor they can create',
+    ]);
+});
+
+it('never passes text handed over whole through middleware, only the files it imports', function () {
+    useImportMiddleware([GuardsAdminFiles::class]);
+
+    expect(importedRules(warrant_file(EXPANDED_IMPORTS.'/middleware/documents.admin')))->toBe([
+        'if is_teacher they can view',
+        'they can create',
+    ]);
+});
+
+it('ends a cycle through a file a middleware wraps', function () {
+    useImportMiddleware([GuardsAdminFiles::class]);
+
+    expect(importedRules('@import /middleware/self.admin'))->toBe([
+        'if is_advisor and is_advisor they can view',
+        'if is_advisor they can view',
+    ]);
+});
+
+it('names the middleware when the condition it wraps a file in is a mistake', function () {
+    useImportMiddleware([GuardsWithATypo::class]);
+
+    $error = importedRulesError('@import /teacher');
+
+    expect($error->diagnosticCode)->toBe(DiagnosticCode::UnknownCondition)
+        ->and($error->getMessage())->toContain(sprintf(
+            'of the import middleware [%s], on the rule file [%s]',
+            GuardsWithATypo::class,
+            realpath(EXPANDED_IMPORTS.'/teacher.warrant'),
+        ));
+});
+
+it('wraps a file in a condition written in any form', function (Closure $condition, string $rule) {
+    GuardsInEveryForm::$condition = $condition;
+    useImportMiddleware([GuardsInEveryForm::class]);
+
+    expect(importedRules('@import /teacher'))->toBe([$rule]);
+})->with([
+    'text' => [fn () => 'is_advisor', 'if is_advisor and is_teacher they can view'],
+    'text with bindings' => [fn () => warrant('is_advisor(:subject)', ['subject' => 'math']), "if is_advisor('math') and is_teacher they can view"],
+    'a condition builder' => [fn () => Build::condition()->if('is_advisor')->orIf('is_teacher'), 'if (is_advisor or is_teacher) and is_teacher they can view'],
+    'a node' => [fn () => WarrantSyntax::parse('not is_advisor')->validateWithoutSchemas()->conditionExpression(), 'if not is_advisor and is_teacher they can view'],
+]);
+
+it('refuses a condition builder with no terms', function () {
+    GuardsInEveryForm::$condition = fn () => Build::condition();
+    useImportMiddleware([GuardsInEveryForm::class]);
+
+    expect(fn () => importedRules('@import /teacher'))
+        ->toThrow(InvalidArgumentException::class, 'wraps the file in a condition builder with no terms');
 });
 

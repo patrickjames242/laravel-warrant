@@ -20,6 +20,9 @@ use Warrant\DSL\Parsing\DiagnosticCode;
  * A path is never a filesystem path, so rule text reads the same on any
  * machine. `.warrant` may be left off. A path naming a directory brings in the
  * files the {@see IDirectoryImporter} gives for it.
+ *
+ * It also holds the {@see IImportMiddleware} every file it finds is passed
+ * through, being what the application configures its imports with.
  */
 final class ImportResolver
 {
@@ -30,11 +33,14 @@ final class ImportResolver
      * @param string $basePath What a path starting with `/` is relative to.
      * @param array<string, string> $aliases Each alias, and the file or
      *   directory it stands for.
+     * @param list<IImportMiddleware> $middleware What every imported file passes
+     *   through, in order.
      */
     public function __construct(
         private readonly string $basePath,
         array $aliases,
         private readonly IDirectoryImporter $directoryImporter,
+        private readonly array $middleware = [],
     ) {
         foreach ($aliases as $alias => $path) {
             $this->alias($alias, $path);
@@ -56,6 +62,16 @@ final class ImportResolver
         }
 
         $this->aliases[$alias] = rtrim($path, '/\\');
+    }
+
+    /**
+     * What every imported file passes through, in order.
+     *
+     * @return list<IImportMiddleware>
+     */
+    public function middleware(): array
+    {
+        return $this->middleware;
     }
 
     /**
