@@ -13,11 +13,14 @@ final class SyntaxShape
 {
     /**
      * The shape of $syntax: every node's class and properties, all the way down,
-     * without positions.
+     * without positions, its prelude apart from its children.
      */
     public static function of(WarrantSyntax $syntax): array
     {
-        return array_map(self::shapeOf(...), $syntax->children);
+        return [
+            'prelude' => array_map(self::shapeOf(...), $syntax->prelude),
+            'children' => array_map(self::shapeOf(...), $syntax->children),
+        ];
     }
 
     private static function shapeOf(mixed $value): mixed

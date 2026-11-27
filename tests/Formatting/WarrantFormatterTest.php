@@ -411,6 +411,40 @@ dataset('formatting', [
         "  \n\n ",
         '',
     ],
+
+    // Imports
+    'imports go one to a line, then a blank line, then the rules' => [
+        "@import   ./roles/editor   \n@import '@shared/tenancy'\nfor documents { they can view }",
+        "@import ./roles/editor\n@import @shared/tenancy\n\nfor documents { they can view }",
+    ],
+    'a blank line between imports is kept' => [
+        "@import ./a\n\n\n@import ./b\nthey can view",
+        "@import ./a\n\n@import ./b\n\nthey can view",
+    ],
+    'a path that cannot be read unquoted keeps its quotes' => [
+        "@import \"odd#name\"\n@import 'a}b'\n@import ' spaced'\n@import \"'quote\"\n@import \"o'k\"",
+        "@import 'odd#name'\n@import 'a}b'\n@import ' spaced'\n@import \"'quote\"\n@import o'k",
+    ],
+    'a path holding spaces inside it is left unquoted' => [
+        "@import './admin rules'",
+        '@import ./admin rules',
+    ],
+    'comments beside imports are kept where they were' => [
+        "# shared\n@import ./a # editors\n\n# the rules\nfor documents { }",
+        "# shared\n@import ./a # editors\n\n# the rules\nfor documents {}",
+    ],
+    'a when block holding one import written on one line stays on one line' => [
+        "when   is_admin {   @import ./admin }\nfor documents { }",
+        "when is_admin { @import ./admin }\n\nfor documents {}",
+    ],
+    'a when block holding several imports puts each on its own line' => [
+        "when is_admin { @import ./a\n@import ./b } otherwise { @import ./c }",
+        "when is_admin {\n    @import ./a\n    @import ./b\n} otherwise {\n    @import ./c\n}",
+    ],
+    'a text that is only imports ends with its last one' => [
+        "@import ./a\n# nothing else yet",
+        "@import ./a\n# nothing else yet",
+    ],
 ]);
 
 it('formats rule text in the house style', function (string $written, string $expected) {
@@ -430,6 +464,15 @@ it('formats text on one line for a quoted string', function () {
         ->toBe('if is_self they can edit if is_manager they can approve they cannot delete')
         ->and($formatter->formatOnOneLine('for documents is_mine or  is_public'))
         ->toBe('for documents is_mine or is_public');
+});
+
+it('quotes every import path that something follows on one line', function () {
+    $formatter = new WarrantFormatter;
+
+    expect($formatter->formatOnOneLine("@import ./a\n@import ./b\nfor documents { they can view }"))
+        ->toBe("@import './a' @import './b' for documents { they can view }")
+        ->and($formatter->formatOnOneLine("when is_admin {\n@import ./a\n@import ./b\n}\nthey can view"))
+        ->toBe("when is_admin { @import './a' @import ./b } they can view");
 });
 
 it('refuses text with a syntax error, saying where it is', function () {

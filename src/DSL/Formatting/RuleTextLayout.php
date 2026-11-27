@@ -18,6 +18,7 @@ use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\IHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
@@ -117,16 +118,21 @@ final class RuleTextLayout
         $children = $this->syntax->children;
 
         if ($this->onOneLine) {
-            return match (true) {
-                $children === [] => '',
-                $children[0] instanceof ISchemaScopedNode => implode(' ', array_map(fn (ISchemaScopedNode $block): string => $this->flatSchemaBlock($block, count($children) > 1), $children)),
-                $children[0] instanceof IRuleEntryNode => (string) $this->flatEntries($children),
-                default => (string) $this->flatExpression($children[0]),
-            };
+            return implode(' ', array_filter([
+                $this->flatPrelude(),
+                match (true) {
+                    $children === [] => '',
+                    $children[0] instanceof ISchemaScopedNode => implode(' ', array_map(fn (ISchemaScopedNode $block): string => $this->flatSchemaBlock($block, count($children) > 1), $children)),
+                    $children[0] instanceof IRuleEntryNode => (string) $this->flatEntries($children),
+                    default => (string) $this->flatExpression($children[0]),
+                },
+            ], static fn (string $text): bool => $text !== ''));
         }
 
+        $prelude = $this->entryLines($this->syntax->prelude, 0);
+
         $lines = match (true) {
-            $children === [] => null,
+            $children === [] => $prelude,
             $children[0] instanceof ISchemaScopedNode => $this->schemaBlocks($children),
             $children[0] instanceof IRuleEntryNode => $this->body($children, $this->syntax, false, 0),
             default => $this->commented($children[0], $this->expression($children[0], 0, 0, 0, true)),
@@ -134,6 +140,10 @@ final class RuleTextLayout
 
         if ($children === [] || ! $children[0] instanceof IRuleEntryNode) {
             $lines = $this->withDangling($lines, $this->syntax, false);
+        }
+
+        if ($prelude !== null && $children !== []) {
+            $lines = $prelude->addBlankLine()->addLine($lines, 0);
         }
 
         return $lines === null ? '' : $lines->render()."\n";
@@ -192,6 +202,17 @@ final class RuleTextLayout
      */
     private function body(array $entries, INode|WarrantSyntax $owner, bool $otherwise, int $column): ?LaidOutLines
     {
+        return $this->withDangling($this->entryLines($entries, $column), $owner, $otherwise);
+    }
+
+    /**
+     * Entries one to a line at column $column, with the blank lines written
+     * between them; null for none.
+     *
+     * @param list<IRuleEntryNode> $entries
+     */
+    private function entryLines(array $entries, int $column): ?LaidOutLines
+    {
         $lines = null;
 
         foreach ($entries as $entry) {
@@ -211,7 +232,7 @@ final class RuleTextLayout
             $lines->addLine($laid, 0);
         }
 
-        return $this->withDangling($lines, $owner, $otherwise);
+        return $lines;
     }
 
     /**
@@ -243,6 +264,7 @@ final class RuleTextLayout
             $entry instanceof AbilityBlockNode => $this->abilityBlock($entry, $column),
             $entry instanceof WhenBlockNode => $this->whenBlock($entry, $column),
             $entry instanceof IncludeInvocationNode => $this->include($entry, $column),
+            $entry instanceof ImportNode => LaidOutLines::of($this->importText($entry, true)),
         };
     }
 
@@ -526,10 +548,12 @@ final class RuleTextLayout
 
         $flat = [];
 
-        foreach ($entries as $entry) {
+        foreach ($entries as $index => $entry) {
             $text = match (true) {
                 $entry instanceof RuleNode => $this->flatRule($entry),
                 $entry instanceof IncludeInvocationNode => $this->flatInclude($entry),
+                // Only the last entry is followed by the `}` or the end of the text.
+                $entry instanceof ImportNode => $this->importText($entry, $index === array_key_last($entries)),
                 $entry instanceof AbilityBlockNode => $this->oneLineBlock($entry, 'can they '.implode(', ', array_map($this->abilityText(...), $entry->abilities)), [[' ', $entry->entries]], null),
                 $entry instanceof WhenBlockNode => $this->flatWhenBlock($entry),
             };
@@ -542,6 +566,20 @@ final class RuleTextLayout
         }
 
         return implode(' ', $flat);
+    }
+
+    /**
+     * The prelude on one line, each path quoted, since what follows an import
+     * there is more of the text; empty for no prelude.
+     */
+    private function flatPrelude(): string
+    {
+        return implode(' ', array_map(
+            fn (IRuleEntryNode $entry): string => $entry instanceof ImportNode
+                ? $this->importText($entry, false)
+                : (string) $this->flatWhenBlock($entry),
+            $this->syntax->prelude,
+        ));
     }
 
     private function flatWhenBlock(WhenBlockNode $block): ?string
@@ -990,6 +1028,35 @@ final class RuleTextLayout
             $argument instanceof ConstantRef => $argument->written(),
             default => $this->writtenText($argument),
         };
+    }
+
+    /**
+     * An `@import` and its path: unquoted where the path reads back the same
+     * that way, and quoted otherwise.
+     *
+     * @param bool $endsItsLine Whether nothing but the end of the line or a `}`
+     *   follows the import. An unquoted path runs on to one of those, so one
+     *   followed by anything else is quoted.
+     */
+    private function importText(ImportNode $import, bool $endsItsLine): string
+    {
+        $path = $import->path->value;
+
+        return '@import '.($endsItsLine && self::readsUnquoted($path) ? $path : self::quoted($path));
+    }
+
+    /**
+     * Whether $path, written unquoted after `@import`, reads back as $path: it
+     * is not empty, has no `}`, `#` or line break, which end it, does not start
+     * with a quote, which would start a string, and has no space at either end,
+     * which the reading drops.
+     */
+    private static function readsUnquoted(string $path): bool
+    {
+        return $path !== ''
+            && strpbrk($path, "}#\n\r") === false
+            && $path[0] !== "'" && $path[0] !== '"'
+            && trim($path) === $path;
     }
 
     /**

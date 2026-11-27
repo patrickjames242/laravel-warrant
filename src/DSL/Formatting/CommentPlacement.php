@@ -65,7 +65,7 @@ final class CommentPlacement
      */
     public function __construct(private readonly WarrantSyntax $syntax, private readonly array $tokens, private readonly string $source)
     {
-        foreach ($syntax->children as $child) {
+        foreach ([...$syntax->prelude, ...$syntax->children] as $child) {
             $this->register($child, 0);
         }
 

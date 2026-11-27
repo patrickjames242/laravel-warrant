@@ -19,6 +19,7 @@ use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\IHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
@@ -116,7 +117,7 @@ final class RuleSyntaxWriter
                 $child instanceof IBooleanExpressionNode => $this->writeExpression($child),
                 default => throw new LogicException('Cannot render unknown node ' . $child::class . '.'),
             },
-            $syntax->children,
+            [...$syntax->prelude, ...$syntax->children],
         ));
     }
 
@@ -132,6 +133,7 @@ final class RuleSyntaxWriter
     {
         return match (true) {
             $entry instanceof IncludeInvocationNode => $this->writeInclude($entry),
+            $entry instanceof ImportNode => $this->writeImport($entry),
             $entry instanceof AbilityBlockNode => $this->writeAbilityBlock($entry),
             $entry instanceof WhenBlockNode => $this->writeWhenBlock($entry),
             $entry instanceof RuleNode => $this->writeRule($entry),
@@ -153,6 +155,16 @@ final class RuleSyntaxWriter
         $written = "@include {$include->templateKey->name}{$arguments}";
 
         return $include->isGeneric() ? $written : $written . ' for ' . $this->names($include->abilities);
+    }
+
+    /**
+     * Render an `@import` with its path quoted, since the tree is written on one
+     * line, where an unquoted path would run on into what follows it. The
+     * formatter leaves the quotes off where the path ends its line.
+     */
+    private function writeImport(ImportNode $import): string
+    {
+        return '@import ' . $this->literal($import->path->value);
     }
 
     /**

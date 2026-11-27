@@ -45,6 +45,23 @@ it('renders wildcard abilities verbatim', function () {
     expect(writeSyntax($rule))->toBe("if is_admin they can *");
 });
 
+it('writes the prelude before the rules, as the formatter lays it out', function () {
+    $syntax = WarrantSyntax::parse("@import ./roles/editor\nwhen is_admin {\n@import 'odd#name'\n@import ./b\n}\nfor docs { they can view }")
+        ->validateWithoutSchemas();
+
+    expect($syntax->toSyntax())->toBe(<<<'TXT'
+        @import ./roles/editor
+        when is_admin {
+            @import 'odd#name'
+            @import ./b
+        }
+
+        for docs { they can view }
+        TXT)
+        ->and(WarrantSyntax::parse($syntax->toSyntax())->prelude)->toEqualSyntax($syntax->prelude)
+        ->and($syntax->toBoundSyntax()->bindings)->toBe([]);
+});
+
 // -- parentheses, as the formatter writes them --------------------------------
 
 it('writes the parentheses the precedence needs, and around an and inside an or', function (string $in, string $expectedIf) {
