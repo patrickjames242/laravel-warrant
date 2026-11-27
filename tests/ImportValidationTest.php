@@ -164,3 +164,14 @@ it('accepts rules with no for header in a string, and a rule file of imports alo
         ->and(importMistakes(ruleFileText('@import /roles')))->toBe([])
         ->and(importMistakes(ruleFileText('')))->toBe([]);
 });
+
+// -- placeholders in the prelude ------------------------------------------------
+
+it('checks the placeholders in a prelude when condition as any other', function () {
+    $given = WarrantParser::parse(new BoundSyntax("when is_teacher(:subject) { @import /roles }\nthey can view", ['subject' => 'math']));
+    $missing = WarrantSyntax::parse("when is_teacher(:subject) { @import /roles }\nthey can view");
+
+    expect(mistakesOf($given, new ValidationInput(null)))->toBe([])
+        ->and(array_map(static fn (Diagnostic $d): string => $d->message, mistakesOf($missing, new ValidationInput(null))))
+        ->toBe(['No binding provided for ":subject".']);
+});

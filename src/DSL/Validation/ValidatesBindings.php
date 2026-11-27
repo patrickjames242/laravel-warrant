@@ -47,7 +47,9 @@ trait ValidatesBindings
         $sources = [spl_object_id($syntax->source) => $syntax->source];
         $bindingsBySource = [spl_object_id($syntax->source) => []];
 
-        $bindings = array_merge([], ...array_map(static fn (INode $child): array => self::bindingsIn($child), $syntax->children));
+        /* A prelude's `when` conditions may hold placeholders, as any condition
+           may; its imports hold none. */
+        $bindings = array_merge([], ...array_map(static fn (INode $child): array => self::bindingsIn($child), [...$syntax->prelude, ...$syntax->children]));
 
         foreach ($bindings as [$binding, $slot]) {
             $source = $binding->location->source;

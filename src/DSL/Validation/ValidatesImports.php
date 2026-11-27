@@ -25,7 +25,7 @@ trait ValidatesImports
      */
     private function assertImportedFileHasNoBindings(): void
     {
-        foreach ($this->syntax->children as $child) {
+        foreach ([...$this->syntax->prelude, ...$this->syntax->children] as $child) {
             foreach (self::bindingsIn($child) as [$binding]) {
                 $this->fail(
                     DiagnosticCode::BindingInImportedFile,

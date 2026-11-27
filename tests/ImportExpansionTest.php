@@ -127,6 +127,15 @@ it('refuses a placeholder in an imported file', function () {
         ->and($error->getMessage())->toContain('has no placeholders, since nothing passes it values; [:subject] has none.');
 });
 
+it('refuses a placeholder in an imported file\'s prelude', function () {
+    expect(importedRulesError('@import /bound-prelude')->diagnosticCode)->toBe(DiagnosticCode::BindingInImportedFile);
+});
+
+it('puts the value of a placeholder in a prelude when condition on the rules it guards', function () {
+    expect(importedRules(warrant("when is_teacher(:subject) {\n    @import /teacher\n}", ['subject' => 'math'])))
+        ->toBe(["if is_teacher('math') and is_teacher they can view"]);
+});
+
 it('names the chain of imports that reached a file with a mistake', function () {
     $error = importedRulesError('@import /chain/first');
 
