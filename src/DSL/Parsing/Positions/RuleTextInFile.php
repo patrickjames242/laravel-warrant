@@ -10,7 +10,8 @@ use Warrant\DSL\Parsing\SyntaxProducer;
 /**
  * Finds where in a file a stretch of rule text is written, so an error can point
  * there: the `.warrant` file it was read from, the PHP string a `warrant()` call
- * was given, or the string the method that answered with it returns.
+ * was given, or the string the method that answered with it returns. The path a
+ * `warrant_import()` call was given is found the same way.
  *
  * A PHP string does not remember where it was written, so a place is given only
  * when the file holds the text exactly: the `.warrant` file as it is now, or one
@@ -64,8 +65,9 @@ final class RuleTextInFile
         }
 
         $lineOf = static fn (Fragment $fragment): int => substr_count(substr($text, 0, $fragment->fileStart), "\n") + 1;
+        $extractor = new FragmentExtractor(providesRules: static fn (): bool => true);
         $fragments = array_filter(
-            (new FragmentExtractor(providesRules: static fn (): bool => true))->extract($path, $text),
+            [...$extractor->extract($path, $text), ...$extractor->importPaths($text)],
             static fn (Fragment $fragment): bool => $fragment->text === $bound->syntax && $lineOf($fragment) >= $firstLine,
         );
 

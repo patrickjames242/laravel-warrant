@@ -6,14 +6,20 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use InvalidArgumentException;
 use Warrant\Builders\WarrantRuleBuilder;
 use Warrant\DSL\Imports\ImportResolver;
+use Warrant\DSL\Imports\WarrantImport;
 use Warrant\DSL\Parsing\ASTNodes\ExpandedSyntax;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
+use Warrant\DSL\Parsing\ASTNodes\LiteralNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\ValidSyntax;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\BoundSyntax;
+use Warrant\DSL\Parsing\Positions\Span;
+use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\DSL\Parsing\SyntaxProducer;
 use Warrant\DSL\Parsing\SyntaxProducerKind;
+use Warrant\DSL\Parsing\SyntaxSource;
 use Warrant\DSL\Parsing\WarrantParser;
 use Warrant\DSL\Validation\ValidationInput;
 use Warrant\Registry\SchemaRegistry;
@@ -158,8 +164,9 @@ final class RuleSetResolver
      * The rules $producer answered with, each validated as written. They may
      * come in any form: a {@see RuleSetNode}, a rule entry, a
      * {@see WarrantRuleBuilder}, rule text as a string, {@see BoundSyntax} or
-     * {@see WarrantSyntax}, or an iterable of any of these. Text is parsed with
-     * $producer. A builder is resolved in a source of its own. Anything
+     * {@see WarrantSyntax}, a {@see WarrantImport}, or an iterable of any of
+     * these. Text is parsed with $producer. A builder is resolved in a source of
+     * its own, and an import is the one `@import` it writes. Anything
      * else is a syntax rooted at the source it was made in, the node's own, and
      * $producer is set on that source, so every node made in it says what
      * handed it over. A schema's own rules must all be for that
@@ -187,6 +194,10 @@ final class RuleSetResolver
             $rules = new WarrantSyntax([$rules], $rules->location->source);
         }
 
+        if ($rules instanceof WarrantImport) {
+            $rules = self::importSyntax($rules);
+        }
+
         if ($rules instanceof WarrantSyntax) {
             $rules->source->setProducer($producer);
         }
@@ -195,7 +206,7 @@ final class RuleSetResolver
             $rules instanceof WarrantSyntax => $rules,
             is_string($rules), $rules instanceof BoundSyntax => WarrantParser::parse($rules, $producer),
             default => throw new InvalidArgumentException(sprintf(
-                '%s returned %s; expected a rule set, a rule entry, a rule builder, rule text, or an iterable of them.',
+                '%s returned %s; expected a rule set, a rule entry, a rule builder, rule text, an import, or an iterable of them.',
                 $producer->describe(),
                 get_debug_type($rules),
             )),
@@ -235,6 +246,20 @@ final class RuleSetResolver
     private function validationInput(): ValidationInput
     {
         return new ValidationInput($this->registry, imports: $this->imports);
+    }
+
+    /**
+     * $import as a syntax whose prelude is the one `@import` it writes. Its
+     * source's text is the path as the PHP call wrote it, with the place of that
+     * call, so a relative path is relative to the file `warrant_import()` was
+     * called in, and a mistake in the path points into the call's string.
+     */
+    private static function importSyntax(WarrantImport $import): WarrantSyntax
+    {
+        $source = new SyntaxSource(new BoundSyntax($import->path, calledInFile: $import->calledInFile, calledOnLine: $import->calledOnLine));
+        $at = SyntaxLocation::in($source, new Span(0, strlen($import->path)));
+
+        return new WarrantSyntax([], $source, [new ImportNode(new LiteralNode($import->path, $at), $at)]);
     }
 
     /**

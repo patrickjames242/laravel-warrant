@@ -40,6 +40,9 @@ final class FragmentExtractor
     /** Functions whose first argument is rule text. */
     private const RULE_TEXT_FUNCTIONS = ['warrant'];
 
+    /** The function whose first argument is an import path. */
+    private const IMPORT_FUNCTION = 'warrant_import';
+
     /** Classes, by short name, whose static `parse()` takes rule text first. */
     private const PARSE_CLASSES = ['warrant', 'warrantsyntax', 'warrantparser'];
 
@@ -129,6 +132,64 @@ final class FragmentExtractor
         return preg_match('/^[ \t]*#[ \t]*warrant-schema:[ \t]*([A-Za-z_][A-Za-z0-9_-]*)/m', $text, $match) === 1
             ? $match[1]
             : null;
+    }
+
+    /**
+     * Each path a PHP file passes to `warrant_import()`, in the order written, as
+     * the string literal holding it, passed by position or as `path:`. A path is
+     * not rule text, so {@see extract()} never answers with one.
+     *
+     * @param string $text The PHP file's contents.
+     * @return list<Fragment>
+     */
+    public function importPaths(string $text): array
+    {
+        $this->tokens = PhpToken::tokenize($text);
+        $this->index();
+
+        $paths = [];
+
+        foreach ($this->tokens as $i => $token) {
+            if ($token->is(T_CONSTANT_ENCAPSED_STRING) && $this->isImportPathArgument($i)) {
+                $paths[] = $this->literal($token);
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * Whether the string literal at $start is the path passed to a call of
+     * `warrant_import()`, standing alone as that argument.
+     *
+     * @param int $start The index of the string's token.
+     */
+    private function isImportPathArgument(int $start): bool
+    {
+        $open = $this->enclosing[$start] ?? -1;
+        $after = $this->nextSignificant($start);
+
+        if ($open < 0 || $this->tokens[$open]->text !== '(' || $after === null || ! in_array($this->tokens[$after]->text, [',', ')'], true)) {
+            return false;
+        }
+
+        $before = $this->previousSignificant($start);
+        $name = $before !== null && $this->tokens[$before]->text === ':' ? $this->previousSignificant($before) : null;
+
+        if ($before !== $open && ($name === null || strtolower($this->tokens[$name]->text) !== 'path')) {
+            return false;
+        }
+
+        $callee = $this->previousSignificant($open);
+
+        if ($callee === null || ! $this->tokens[$callee]->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+            return false;
+        }
+
+        $operator = $this->previousSignificant($callee);
+
+        return strtolower((string) substr((string) strrchr('\\'.$this->tokens[$callee]->text, '\\'), 1)) === self::IMPORT_FUNCTION
+            && ($operator === null || ! $this->tokens[$operator]->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NEW, T_FUNCTION]));
     }
 
     /**

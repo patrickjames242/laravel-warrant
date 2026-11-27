@@ -1,5 +1,6 @@
 <?php
 
+use Warrant\DSL\Imports\WarrantImport;
 use Warrant\DSL\Parsing\BoundSyntax;
 
 if (! function_exists('warrant')) {
@@ -36,5 +37,25 @@ if (! function_exists('warrant_file')) {
     function warrant_file(string $path, array $bindings = []): BoundSyntax
     {
         return BoundSyntax::fromFile($path, $bindings);
+    }
+}
+
+if (! function_exists('warrant_import')) {
+    /**
+     * An `@import` written in PHP, as a schema's `rules()` or the rule provider
+     * may answer with: the path is written as `@import` writes one, and a
+     * relative path is relative to the file this is called in.
+     *
+     *     return warrant_import('./rules/documents');
+     *     return [warrant_import('/resources/rules/roles'), warrant('if is_owner they can view')];
+     *
+     * A path names a rule file by where it is, never as a filesystem path; read a
+     * file at a filesystem path, or one that needs values, with warrant_file().
+     */
+    function warrant_import(string $path): WarrantImport
+    {
+        $call = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
+
+        return new WarrantImport($path, $call['file'] ?? '', $call['line'] ?? 0);
     }
 }

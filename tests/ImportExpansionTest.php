@@ -3,16 +3,14 @@
 require_once __DIR__.'/Support/TestSupport.php';
 
 use Warrant\DSL\Imports\ImportResolver;
-use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
-use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
-use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\DSL\Parsing\DiagnosticCode;
 use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
 use Warrant\Rules\IRuleProvider;
 use Warrant\Rules\RuleProviderContext;
+use Warrant\Tests\Fixtures\Imports\Expansion\Php\ImportsElsewhere;
 use Warrant\WarrantManager;
 
 const EXPANDED_IMPORTS = __DIR__.'/Fixtures/Imports/expansion';
@@ -35,7 +33,7 @@ function importedRules(mixed $rules, string $schemaKey = 'course_sections'): arr
     {
         public function __construct(private mixed $rules) {}
 
-        public function rules(RuleProviderContext $context): RuleSetNode|IRuleEntryNode|\Warrant\Builders\WarrantRuleBuilder|WarrantSyntax|BoundSyntax|string|iterable
+        public function rules(RuleProviderContext $context): mixed
         {
             return $this->rules;
         }
@@ -139,3 +137,39 @@ it('names the chain of imports that reached a file with a mistake', function () 
             realpath(EXPANDED_IMPORTS.'/chain/first.warrant'),
         ));
 });
+
+// -- warrant_import() -----------------------------------------------------------
+
+it('imports from PHP as @import does', function () {
+    expect(importedRules(warrant_import('/teacher')))->toBe(['if is_teacher they can view']);
+});
+
+it('resolves warrant_import()\'s relative path against the file it is called in, not the one returning it', function () {
+    expect(importedRules(ImportsElsewhere::teacher()))->toBe(['if is_teacher they can view']);
+});
+
+it('takes warrant_import() in a list beside other rules, in order', function () {
+    expect(importedRules([warrant_import('/teacher'), warrant('they can create')]))->toBe([
+        'if is_teacher they can view',
+        'they can create',
+    ]);
+});
+
+it('ends a cycle reached through warrant_import(), bringing in each file once', function () {
+    expect(importedRules(warrant_import('/cycle/a')))->toBe([
+        'they can publish',
+        'they can create',
+    ]);
+});
+
+it('points a warrant_import() path that names no file at the string in the call', function () {
+    [$line, $import] = [__LINE__, warrant_import('/missing')];
+
+    $error = importedRulesError($import);
+
+    expect($error->diagnosticCode)->toBe(DiagnosticCode::ImportPathUnresolved)
+        ->and($error->getFile())->toBe(__FILE__)
+        ->and($error->getLine())->toBe($line)
+        ->and($error->excerpt->column())->toBe(strpos((string) file(__FILE__)[$line - 1], "'/missing'") + 2);
+});
+

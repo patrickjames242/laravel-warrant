@@ -200,3 +200,23 @@ it('finds every fragment only in a file it says may hold rule text', function ()
         }
     }
 });
+
+it('finds the paths passed to warrant_import(), and never reads them as rule text', function () {
+    $code = <<<'PHP'
+        <?php
+        return [
+            warrant_import('./roles/editor'),
+            \warrant_import(path: "/resources/rules/teams"),
+            $other->warrant_import('./method'),
+            warrant('they can view'),
+            somethingElse('./not-a-path'),
+        ];
+        PHP;
+
+    $paths = (new FragmentExtractor)->importPaths($code);
+
+    expect(array_map(static fn (Fragment $fragment): string => $fragment->text, $paths))
+        ->toBe(['./roles/editor', '/resources/rules/teams'])
+        ->and(substr($code, $paths[0]->fileStart, strlen('./roles/editor')))->toBe('./roles/editor')
+        ->and(fragmentTexts($code))->toBe(['they can view']);
+});

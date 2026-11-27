@@ -96,6 +96,6 @@ it('leaves out a rule set for another schema, wherever it sits', function (mixed
 it('rejects an iterable element that holds no rules', function () {
     expect(fn () => rulesProvidedAs(['they can view', 42]))->toThrow(
         InvalidArgumentException::class,
-        'The rule provider returned int; expected a rule set, a rule entry, a rule builder, rule text, or an iterable of them.',
+        'The rule provider returned int; expected a rule set, a rule entry, a rule builder, rule text, an import, or an iterable of them.',
     );
 });
