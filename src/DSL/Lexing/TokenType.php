@@ -44,10 +44,12 @@ enum TokenType
 
     // Directives.
     case INCLUDE_REF;    // @include (followed by the rule template's name)
+    case IMPORT_REF;     // @import (followed by a path, quoted or not)
 
     // Names and literals.
     case IDENTIFIER; // condition or ability name
     case STRING;
+    case IMPORT_PATH; // an unquoted path after @import, to the end of its line
     case INT;
     case FLOAT;
     case BOOL;

@@ -23,7 +23,7 @@ require_once __DIR__.'/Support/TestSupport.php';
 
 /**
  * Every node of a tree, parents before children, in the order each node
- * lists the nodes it holds.
+ * lists the nodes it holds, a syntax's prelude before its children.
  *
  * @return list<INode>
  */
@@ -31,7 +31,7 @@ function treeNodes(WarrantSyntax|INode $value): array
 {
     $nodes = $value instanceof INode ? [$value] : [];
 
-    foreach ($value instanceof INode ? $value->children() : $value->children as $child) {
+    foreach ($value instanceof INode ? $value->children() : [...$value->prelude, ...$value->children] as $child) {
         array_push($nodes, ...treeNodes($child));
     }
 
@@ -103,6 +103,7 @@ const POSITIONS_CORPUS = [
     'an empty scoped body' => 'for docs',
     'comments' => "for docs { # rules\n  if is_owner # why\n they can view # done\n} # end",
     'symbolic references' => 'if in_period(@context year, @column docs.org_id, @column org_id, @sql "select 1") they can view',
+    'a prelude' => "@import ./roles/editor\n@import '@shared/x' # why\nwhen is_admin {\n@import /admin\nwhen a { @import b }\n} otherwise { @import c }\nfor docs { they can view }",
 ];
 
 it('records every node with the text it was written as', function () {

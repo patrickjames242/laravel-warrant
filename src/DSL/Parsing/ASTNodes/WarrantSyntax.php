@@ -24,6 +24,11 @@ use Warrant\Facades\Warrant;
  * reads every form of rule text and nothing about the text is known before it
  * is read.
  *
+ * Before its children, a text may have a prelude ({@see $prelude}): the
+ * `@import`s written ahead of everything else, and the `when` blocks holding
+ * them. It is kept apart from the children, because it can come before any of
+ * the shapes, and what shape a text is depends only on what follows it.
+ *
  * A parsed syntax is one block of rule syntax someone wrote: its
  * {@see SyntaxSource} holds the text, the values given for its bindings, and
  * what produced it, and every node of it carries the {@see SyntaxLocation} it
@@ -53,10 +58,14 @@ readonly class WarrantSyntax
      * @param list<INode> $children
      * @param SyntaxSource|null $source Where the children came from; with none,
      *   application code built them.
+     * @param list<IRuleEntryNode> $prelude What is written before the children,
+     *   in order: each {@see ImportNode}, and each {@see WhenBlockNode} holding
+     *   imports.
      */
     public function __construct(
         public array $children = [],
         ?SyntaxSource $source = null,
+        public array $prelude = [],
     ) {
         self::assertOneShape($children);
 

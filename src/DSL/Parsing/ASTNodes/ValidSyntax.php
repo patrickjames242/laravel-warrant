@@ -31,7 +31,7 @@ final readonly class ValidSyntax extends WarrantSyntax
 {
     private function __construct(WarrantSyntax $syntax, public ValidationInput $input)
     {
-        parent::__construct($syntax->children, $syntax->source);
+        parent::__construct($syntax->children, $syntax->source, $syntax->prelude);
     }
 
     /**

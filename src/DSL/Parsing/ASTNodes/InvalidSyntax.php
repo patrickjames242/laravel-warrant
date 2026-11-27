@@ -21,6 +21,6 @@ final readonly class InvalidSyntax extends WarrantSyntax
      */
     public function __construct(WarrantSyntax $syntax, public ValidationInput $input, public array $diagnostics)
     {
-        parent::__construct($syntax->children, $syntax->source);
+        parent::__construct($syntax->children, $syntax->source, $syntax->prelude);
     }
 }

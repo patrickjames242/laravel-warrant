@@ -4,6 +4,8 @@ namespace Warrant\DSL\Parsing\Grammar\RuleEntries;
 
 use Warrant\DSL\Parsing\ASTNodes\IRuleEntryNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
+use Warrant\DSL\Parsing\Grammar\Prelude\ParseImport;
+use Warrant\DSL\Parsing\Grammar\Prelude\ReportsImportOutsidePrelude;
 use Warrant\DSL\Parsing\Parsers\Parser;
 
 /**
@@ -26,14 +28,20 @@ use Warrant\DSL\Parsing\Parsers\Parser;
 final class ParseRuleEntries extends Parser
 {
     use LooksAheadAtRuleEntries;
+    use ReportsImportOutsidePrelude;
 
     /**
      * @param string $unexpectedToken The error for a token between entries that
      *   starts none: the one the reader of the body reports there, as `}` or the
      *   end of the input should be there instead.
+     * @param bool $inPrelude Whether the entries are the body of a `when` block
+     *   in a text's prelude, where `@import`s are read as entries and every
+     *   nested `when` block is the prelude's too.
      */
-    public function __construct(private readonly string $unexpectedToken)
-    {
+    public function __construct(
+        private readonly string $unexpectedToken,
+        private readonly bool $inPrelude = false,
+    ) {
     }
 
     /**
@@ -44,6 +52,20 @@ final class ParseRuleEntries extends Parser
         $entries = [];
 
         while (! self::ruleEntriesEndHere($this->tokensAhead())) {
+            $preludeEntry = $this->inPrelude
+                ? $this->parse(ParseImport::class) ?? $this->parse(new ParseWhenBlock(inPrelude: true))
+                : null;
+
+            if ($preludeEntry !== null) {
+                $entries[] = $preludeEntry->value;
+
+                continue;
+            }
+
+            if ($this->skippedImportOutsidePrelude()) {
+                continue;
+            }
+
             if (! $this->ruleEntryAhead()) {
                 $this->assertNoAbilityListWithoutCanThey();
                 $this->report($this->errorAtCurrent(DiagnosticCode::UnexpectedToken, $this->unexpectedToken));

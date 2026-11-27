@@ -108,8 +108,9 @@ final class WarrantParser
     public static function parse(string|BoundSyntax $syntax, ?SyntaxProducer $producer = null): WarrantSyntax
     {
         $state = ParsingState::forSource(self::sourceOf($syntax, $producer));
+        ['prelude' => $prelude, 'children' => $children] = Parser::run(new ParseSyntax, $state);
 
-        return new WarrantSyntax(Parser::run(new ParseSyntax, $state), $state->source);
+        return new WarrantSyntax($children, $state->source, $prelude);
     }
 
     /**
@@ -141,16 +142,17 @@ final class WarrantParser
         $state = ParsingState::forAnalysis(self::sourceOf($syntax, $producer));
 
         try {
-            $children = Parser::run(new ParseSyntax, $state);
+            ['prelude' => $prelude, 'children' => $children] = Parser::run(new ParseSyntax, $state);
         } catch (WarrantSyntaxException $error) {
             /* A tolerant read reports every grammar error rather than throwing it.
                One that were thrown would end the read here, with an empty tree,
                rather than reach the editor. */
             $state->diagnose($error);
+            $prelude = [];
             $children = [];
         }
 
-        return new AnalysisResult(new WarrantSyntax($children, $state->source), $state->diagnostics, $state->scannedTokens);
+        return new AnalysisResult(new WarrantSyntax($children, $state->source, $prelude), $state->diagnostics, $state->scannedTokens);
     }
 
     private static function sourceOf(string|BoundSyntax $syntax, ?SyntaxProducer $producer): SyntaxSource

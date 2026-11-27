@@ -53,7 +53,7 @@ it('reads the first of several parsers that starts here', function () {
 });
 
 it('reads a null argument as a value, not as nothing read', function () {
-    [[$node]] = runParser(new ParseSyntax, 'a(null, :v, 1)');
+    [['children' => [$node]]] = runParser(new ParseSyntax, 'a(null, :v, 1)');
 
     expect($node)->toEqualSyntax(new ConditionNode(nameNode('a'), [argumentNode(null), new BindingNode('v', SyntaxLocation::noProducer()), argumentNode(1)], SyntaxLocation::noProducer()))
         ->and(argumentValues(WarrantSyntax::parse(new BoundSyntax('a(null, :v, 1)', ['v' => null]))->validateWithoutSchemas()->conditionExpression()->parameters))

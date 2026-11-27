@@ -74,6 +74,12 @@ enum DiagnosticCode: string
     /** `otherwise when`, a chained branch, where `otherwise` takes a braced body. */
     case OtherwiseWhen = 'otherwise-when';
 
+    /** An `@import` with no path after it. */
+    case ImportPathMissing = 'import-path-missing';
+
+    /** An `@import` after a rule or `for` block, where only the prelude may hold one. */
+    case ImportOutsidePrelude = 'import-outside-prelude';
+
     // -- bindings: placeholders and the values given for them ---------------
 
     /** A placeholder with no value given for it. */

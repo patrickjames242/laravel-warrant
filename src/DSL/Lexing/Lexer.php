@@ -84,6 +84,12 @@ final class Lexer
     /** The characters `ctype_space()` accepts, which separate tokens. */
     private const WHITESPACE = " \t\n\r\x0B\f";
 
+    /** What may stand between `@import` and its path, and after the path on its line. */
+    private const IMPORT_PATH_SPACING = " \t";
+
+    /** What ends an unquoted import path. */
+    private const IMPORT_PATH_ENDS = "\n\r}#";
+
     private const DIGITS = '0123456789';
 
     /** What may follow an identifier's first character. */
@@ -150,7 +156,44 @@ final class Lexer
             }
 
             $tokens[] = $this->scanToken();
+
+            if ($tokens[array_key_last($tokens)]->type === TokenType::IMPORT_REF && $this->unquotedImportPathAhead()) {
+                $tokens[] = $this->scanImportPath();
+            }
         }
+    }
+
+    /**
+     * Whether an unquoted path follows the `@import` just read, on its line.
+     * Spaces and tabs before it are passed over. A quote starts a string, which
+     * is read as any string is; a line break, `}`, `#` or the end of the source
+     * means no path is written here.
+     */
+    private function unquotedImportPathAhead(): bool
+    {
+        $this->pos += strspn($this->source, self::IMPORT_PATH_SPACING, $this->pos);
+
+        return $this->pos < $this->length
+            && ! str_contains(self::WHITESPACE . self::IMPORT_PATH_ENDS . "'\"", $this->source[$this->pos]);
+    }
+
+    /**
+     * Scan an unquoted import path: everything up to the end of its line, a `}`
+     * or a `#`, less the spaces before that. A path holds characters that mean
+     * something else everywhere else (`/`, `.`, `-`, `@`), and spaces, so it is
+     * read whole here, by what came before it, and never split into tokens.
+     */
+    private function scanImportPath(): Token
+    {
+        $startOffset = $this->pos;
+        $startCol = $this->col();
+
+        $run = substr($this->source, $this->pos, strcspn($this->source, self::IMPORT_PATH_ENDS, $this->pos));
+        $path = rtrim($run, self::IMPORT_PATH_SPACING);
+
+        $this->pos += strlen($path);
+
+        return new Token(TokenType::IMPORT_PATH, $path, $startOffset, $this->line, $startCol, $path);
     }
 
     private function scanToken(): Token
@@ -224,10 +267,11 @@ final class Lexer
     /**
      * Scan an `@`-prefixed word: the value references `@context` (a check-time
      * context value), `@column` (a schema-qualified database column) and `@sql`
-     * (an arbitrary SQL fragment), or the directive `@include` (expand a rule
-     * template). The word after `@` selects which; whatever follows — an
-     * identifier for `@context`/`@column`/`@include`, a quoted string for `@sql` —
-     * are separate tokens the parser reads.
+     * (an arbitrary SQL fragment), or the directives `@include` (expand a rule
+     * template) and `@import` (bring in a rule file). The word after `@` selects
+     * which; whatever follows — an identifier for `@context`/`@column`/`@include`,
+     * a quoted string for `@sql`, a path for `@import` — are separate tokens the
+     * parser reads. An unquoted path is read by {@see scanImportPath()}.
      *
      * The sigil carries a directive as well as a value because an ability block's
      * header is a bare name: a keyword `include` would be reserved everywhere and
@@ -248,7 +292,7 @@ final class Lexer
         if ($this->pos >= $this->length || ! $this->isIdentifierStart($this->source[$this->pos])) {
             return $this->errorToken(
                 DiagnosticCode::UnknownReference,
-                "Expected 'context', 'column', 'sql', or 'include' after '@'.",
+                "Expected 'context', 'column', 'sql', 'include', or 'import' after '@'.",
                 $startOffset,
                 $startLine,
                 $startCol,
@@ -262,9 +306,10 @@ final class Lexer
             'column' => new Token(TokenType::COLUMN_REF, '@column', $startOffset, $startLine, $startCol),
             'sql' => new Token(TokenType::SQL_REF, '@sql', $startOffset, $startLine, $startCol),
             'include' => new Token(TokenType::INCLUDE_REF, '@include', $startOffset, $startLine, $startCol),
+            'import' => new Token(TokenType::IMPORT_REF, '@import', $startOffset, $startLine, $startCol),
             default => $this->errorToken(
                 DiagnosticCode::UnknownReference,
-                sprintf("Expected 'context', 'column', 'sql', or 'include' after '@', got '%s'.", $word),
+                sprintf("Expected 'context', 'column', 'sql', 'include', or 'import' after '@', got '%s'.", $word),
                 $startOffset,
                 $startLine,
                 $startCol,

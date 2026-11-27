@@ -79,7 +79,9 @@ final class ParseForSchemaBlock extends Parser
      */
     private function body(string $unexpectedToken): array|IBooleanExpressionNode
     {
-        if ($this->check(TokenType::EOF) || $this->check(TokenType::RBRACE) || $this->ruleEntryAhead()) {
+        /* An `@import` cannot stand in a block, but it is plainly meant as an
+           entry, so the body is read as rules and the import reported there. */
+        if ($this->check(TokenType::EOF) || $this->check(TokenType::RBRACE) || $this->check(TokenType::IMPORT_REF) || $this->ruleEntryAhead()) {
             return $this->parse(new ParseRuleEntries($unexpectedToken))->value;
         }
 

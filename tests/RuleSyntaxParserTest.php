@@ -371,7 +371,7 @@ it('errors on a bad @-sigil or a malformed @column reference', function (string 
     expect(fn () => WarrantSyntax::parse($syntax)->validateWithoutSchemas()->scopedTo('timesheets'))
         ->toThrow(WarrantSyntaxException::class, $needle);
 })->with([
-    'bad sigil'    => ['if is_teacher(@col) they can view', "Expected 'context', 'column', 'sql', or 'include'"],
+    'bad sigil'    => ['if is_teacher(@col) they can view', "Expected 'context', 'column', 'sql', 'include', or 'import'"],
     'trailing dot' => ['if is_teacher(@column timesheets.) they can view', 'Expected a column name'],
     'missing all'  => ['if is_teacher(@column) they can view', "Expected a column name after '@column'"],
 ]);

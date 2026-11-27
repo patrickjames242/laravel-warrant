@@ -23,11 +23,22 @@ use Warrant\DSL\Parsing\Parsers\TokensAhead;
  *
  * The block is read as it is written; an empty body is the validator's to report.
  *
+ * A block of a text's prelude reads `@import`s in its bodies, and its nested
+ * `when` blocks are the prelude's too. Anywhere else an `@import` is reported.
+ *
  * @extends Parser<WhenBlockNode>
  */
 final class ParseWhenBlock extends Parser
 {
     use ReportsMissingSyntax;
+
+    /**
+     * @param bool $inPrelude Whether the block is in a text's prelude, where its
+     *   bodies may hold `@import`s.
+     */
+    public function __construct(private readonly bool $inPrelude = false)
+    {
+    }
 
     protected static function startsHere(TokensAhead $ahead): bool
     {
@@ -63,7 +74,7 @@ final class ParseWhenBlock extends Parser
                     .'Write the next case as a when block of its own, with its whole condition.',
             ));
 
-            return [$this->parse(self::class)->value];
+            return [$this->parse(new self($this->inPrelude))->value];
         }
 
         return $this->body("Expected '{' to open the otherwise body.", "Expected '}' to close the otherwise body.");
@@ -75,7 +86,7 @@ final class ParseWhenBlock extends Parser
     private function body(string $unopened, string $unclosed): array
     {
         $this->expectOrAssume(TokenType::LBRACE, $unopened);
-        $entries = $this->parse(new ParseRuleEntries($unclosed))->value;
+        $entries = $this->parse(new ParseRuleEntries($unclosed, $this->inPrelude))->value;
         $this->expectOrAssume(TokenType::RBRACE, $unclosed);
 
         return $entries;

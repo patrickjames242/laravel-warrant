@@ -5,6 +5,7 @@ namespace Warrant\DSL\Parsing\Grammar;
 use Warrant\DSL\Lexing\TokenType;
 use Warrant\DSL\Parsing\ASTNodes\ISchemaScopedNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
+use Warrant\DSL\Parsing\Grammar\Prelude\ReportsImportOutsidePrelude;
 use Warrant\DSL\Parsing\Parsers\Parser;
 use Warrant\DSL\Parsing\Parsers\TokensAhead;
 
@@ -28,6 +29,8 @@ use Warrant\DSL\Parsing\Parsers\TokensAhead;
  */
 final class ParseForSchemaBlocks extends Parser
 {
+    use ReportsImportOutsidePrelude;
+
     protected static function startsHere(TokensAhead $ahead): bool
     {
         return $ahead->nextIs(TokenType::FOR) || $ahead->nextIs(TokenType::LBRACE);
@@ -55,8 +58,10 @@ final class ParseForSchemaBlocks extends Parser
 
         $blocks = [$this->parse(new ParseForSchemaBlock(braced: true))->value];
 
-        while ($this->check(TokenType::FOR)) {
-            $blocks[] = $this->parse(new ParseForSchemaBlock(braced: true))->value;
+        while ($this->check(TokenType::FOR) || $this->skippedImportOutsidePrelude()) {
+            if ($this->check(TokenType::FOR)) {
+                $blocks[] = $this->parse(new ParseForSchemaBlock(braced: true))->value;
+            }
         }
 
         if (! $this->check(TokenType::EOF)) {

@@ -231,7 +231,7 @@ it('makes text that could mean anything an error token', function (string $sourc
     'a lone @' => [
         'f(@)',
         [[TokenType::IDENTIFIER, 'f'], [TokenType::LPAREN, '('], [TokenType::ERROR, '@'], [TokenType::RPAREN, ')'], [TokenType::EOF, '']],
-        [["Expected 'context', 'column', 'sql', or 'include' after '@'.", 2, 3]],
+        [["Expected 'context', 'column', 'sql', 'include', or 'import' after '@'.", 2, 3]],
     ],
     'an unknown @-word, with its word' => [
         'f(@contxt id)',
@@ -239,7 +239,7 @@ it('makes text that could mean anything an error token', function (string $sourc
             [TokenType::IDENTIFIER, 'f'], [TokenType::LPAREN, '('], [TokenType::ERROR, '@contxt'],
             [TokenType::IDENTIFIER, 'id'], [TokenType::RPAREN, ')'], [TokenType::EOF, ''],
         ],
-        [["Expected 'context', 'column', 'sql', or 'include' after '@', got 'contxt'.", 2, 9]],
+        [["Expected 'context', 'column', 'sql', 'include', or 'import' after '@', got 'contxt'.", 2, 9]],
     ],
     'a : with no name' => [
         'f(:1)',
@@ -313,7 +313,7 @@ it('drops errors past the line break an unterminated string is ended at', functi
     ])->and(lexedDiagnostics($source))->toBe([
         ['Unterminated string literal.', 0, 1],
         ['Invalid escape sequence "\\q"; only \\\', \\", and \\\\ are allowed.', 2, 4],
-        ["Expected 'context', 'column', 'sql', or 'include' after '@', got 'x'.", 7, 9],
+        ["Expected 'context', 'column', 'sql', 'include', or 'import' after '@', got 'x'.", 7, 9],
         ["Unexpected character '\\\\'.", 9, 10],
     ]);
 });
