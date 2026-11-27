@@ -52,7 +52,7 @@ it('reports binding errors in the order the bindings were written', function () 
         ->toBe('An @sql binding must resolve to a string, got int.');
 });
 
-it('keeps each placeholder in the tree, its value looked up through the source it was written in', function () {
+it('keeps each binding in the tree, its value looked up through the source it was written in', function () {
     $source = 'if a(:x) and b they can view';
     $binding = WarrantSyntax::parse(new BoundSyntax($source, ['x' => 5]))->validateWithoutSchemas()->rule()->conditions->leftSide->parameters[0];
 

@@ -57,7 +57,7 @@ trait CompilesConditionLeaves
             return (new CompiledWhereClauseNode)->addAnd(null);
         }
 
-        // Resolve any symbolic argument placeholder. A @context ref is filled from
+        // Resolve any symbolic argument. A @context ref is filled from
         // the check-time context — an absent key (only ever a non-required one;
         // required keys are enforced before compilation) resolves to null and is
         // passed to the condition as that argument's value, leaving the condition

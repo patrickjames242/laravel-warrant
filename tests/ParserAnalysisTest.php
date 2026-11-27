@@ -134,7 +134,7 @@ it('reads sound text to the same tree and positions as a strict read, with no di
     'nothing' => '',
 ]);
 
-it('keeps each placeholder as a binding node, since there are no values to bind', function () {
+it('keeps each binding as a binding node, since there are no values to put in its place', function () {
     $syntax = WarrantParser::analyze('if in_period(:year, @sql :query) they cannot view because :why')->syntax;
     $rule = $syntax->children[0];
 
@@ -274,7 +274,7 @@ it('keeps a mistake inside an ability block within the block', function () {
         ]);
 });
 
-it('puts a placeholder where a condition is missing, and keeps what is around it', function (string $source, array $missing, IBooleanExpressionNode $conditions) {
+it('puts a stand-in where a condition is missing, and keeps what is around it', function (string $source, array $missing, IBooleanExpressionNode $conditions) {
     $analysed = WarrantParser::analyze($source);
 
     expect(analysisDiagnostics($source))->toBe([$missing])
@@ -407,7 +407,7 @@ it('reads an as with no name after it as no alias', function () {
         ->and(WarrantParser::analyze($source)->syntax->children)->toEqualSyntax(WarrantParser::parse('if can(view for docs) they can edit')->children);
 });
 
-it('puts a placeholder where an argument is missing, so the arguments keep their count', function (string $source, array $missing, array $arguments) {
+it('puts a stand-in where an argument is missing, so the arguments keep their count', function (string $source, array $missing, array $arguments) {
     expect(analysisDiagnostics($source))->toBe([$missing])
         ->and(WarrantParser::analyze($source)->syntax->children)
         ->toEqualSyntax([new RuleNode(new ConditionNode(nameNode('a'), array_map(argumentNode(...), $arguments), SyntaxLocation::noProducer()), [new CanClauseNode([nameNode('view')], null, SyntaxLocation::noProducer())], [], SyntaxLocation::noProducer())]);

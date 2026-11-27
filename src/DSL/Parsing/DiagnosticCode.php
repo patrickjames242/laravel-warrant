@@ -80,15 +80,15 @@ enum DiagnosticCode: string
     /** An `@import` after a rule or `for` block, where only the prelude may hold one. */
     case ImportOutsidePrelude = 'import-outside-prelude';
 
-    // -- bindings: placeholders and the values given for them ---------------
+    // -- bindings and the values given for them -----------------------------
 
-    /** A placeholder with no value given for it. */
+    /** A binding with no value given for it. */
     case MissingBindingValue = 'missing-binding-value';
 
-    /** A value given for no placeholder in the text. */
+    /** A value given for no binding in the text. */
     case UnusedBinding = 'unused-binding';
 
-    /** A value that cannot stand where its placeholder is, as a number for an `@sql` body. */
+    /** A value that cannot stand where its binding is, as a number for an `@sql` body. */
     case InvalidBindingValue = 'invalid-binding-value';
 
     // -- the language: rules the grammar reads but the language forbids --------
@@ -208,7 +208,7 @@ enum DiagnosticCode: string
     /** Rules with no `for` header, or a bare condition, in a `.warrant` file, which holds only imports and `for` blocks. */
     case HeaderlessFile = 'headerless-file';
 
-    /** A placeholder in a rule file an `@import` brought in, which nothing passes a value. */
+    /** A binding in a rule file an `@import` brought in, which nothing passes a value. */
     case BindingInImportedFile = 'binding-in-imported-file';
 
     /** An import path written with a `\` separator or a Windows drive, which reads only on one kind of machine. */

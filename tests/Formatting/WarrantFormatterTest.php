@@ -441,6 +441,10 @@ dataset('formatting', [
         "when is_admin { @import ./a\n@import ./b } otherwise { @import ./c }",
         "when is_admin {\n    @import ./a\n    @import ./b\n} otherwise {\n    @import ./c\n}",
     ],
+    'a binding as a path is kept as written' => [
+        "@import   :roles\nwhen is_admin { @import :admin }",
+        "@import :roles\nwhen is_admin { @import :admin }",
+    ],
     'a text that is only imports ends with its last one' => [
         "@import ./a\n# nothing else yet",
         "@import ./a\n# nothing else yet",

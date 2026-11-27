@@ -165,9 +165,9 @@ it('accepts rules with no for header in a string, and a rule file of imports alo
         ->and(importMistakes(ruleFileText('')))->toBe([]);
 });
 
-// -- placeholders in the prelude ------------------------------------------------
+// -- bindings in the prelude ----------------------------------------------------
 
-it('checks the placeholders in a prelude when condition as any other', function () {
+it('checks the bindings in a prelude when condition as any other', function () {
     $given = WarrantParser::parse(new BoundSyntax("when is_teacher(:subject) { @import /roles }\nthey can view", ['subject' => 'math']));
     $missing = WarrantSyntax::parse("when is_teacher(:subject) { @import /roles }\nthey can view");
 
@@ -175,3 +175,21 @@ it('checks the placeholders in a prelude when condition as any other', function 
         ->and(array_map(static fn (Diagnostic $d): string => $d->message, mistakesOf($missing, new ValidationInput(null))))
         ->toBe(['No binding provided for ":subject".']);
 });
+
+// -- a binding as a path ------------------------------------------------------
+
+it('resolves a binding as a path by the value it is given', function () {
+    $bound = static fn (mixed $file): WarrantSyntax => WarrantParser::parse(new BoundSyntax("@import :file\nfor course_sections { }", ['file' => $file]));
+
+    expect(importMistakes($bound('/roles')))->toBe([])
+        ->and(importMistakes($bound('/missing')))->toBe([[DiagnosticCode::ImportPathUnresolved, ':file']])
+        ->and(importMistakes($bound(5)))->toBe([[DiagnosticCode::InvalidBindingValue, ':file']])
+        ->and(importMistakes(WarrantSyntax::parse("@import :file\nfor course_sections { }")))->toBe([[DiagnosticCode::MissingBindingValue, ':file']]);
+});
+
+it('looks for no path given by a binding when the values are not being checked', function () {
+    $syntax = WarrantSyntax::parse("@import :file\nfor course_sections { }");
+
+    expect(mistakesOf($syntax, new ValidationInput(Warrant::registry(), checkBindingValues: false, imports: importFixturesResolver())))->toBe([]);
+});
+

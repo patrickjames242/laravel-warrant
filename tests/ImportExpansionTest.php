@@ -120,20 +120,31 @@ it('takes from an imported file the blocks for the schema being expanded, and le
         ->and(importedRules('@import /two-schemas', 'other_sections'))->toBe(['they can update']);
 });
 
-it('refuses a placeholder in an imported file', function () {
+it('refuses a binding in an imported file', function () {
     $error = importedRulesError('@import /bound');
 
     expect($error->diagnosticCode)->toBe(DiagnosticCode::BindingInImportedFile)
-        ->and($error->getMessage())->toContain('has no placeholders, since nothing passes it values; [:subject] has none.');
+        ->and($error->getMessage())->toContain('has no bindings, since nothing passes it values; [:subject] has none.');
 });
 
-it('refuses a placeholder in an imported file\'s prelude', function () {
+it('refuses a binding in an imported file\'s prelude', function () {
     expect(importedRulesError('@import /bound-prelude')->diagnosticCode)->toBe(DiagnosticCode::BindingInImportedFile);
 });
 
-it('puts the value of a placeholder in a prelude when condition on the rules it guards', function () {
+it('puts the value of a binding in a prelude when condition on the rules it guards', function () {
     expect(importedRules(warrant("when is_teacher(:subject) {\n    @import /teacher\n}", ['subject' => 'math'])))
         ->toBe(["if is_teacher('math') and is_teacher they can view"]);
+});
+
+it('imports the file a binding as a path is given', function () {
+    expect(importedRules(warrant("@import :file\nwhen is_advisor {\n    @import :guarded\n}", ['file' => '/teacher', 'guarded' => '/advisor'])))->toBe([
+        'if is_teacher they can view',
+        'if is_advisor and is_advisor they can update',
+    ]);
+});
+
+it('refuses a binding as a path in an imported file', function () {
+    expect(importedRulesError('@import /bound-path')->diagnosticCode)->toBe(DiagnosticCode::BindingInImportedFile);
 });
 
 it('names the chain of imports that reached a file with a mistake', function () {

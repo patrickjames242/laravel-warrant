@@ -57,11 +57,11 @@ use Warrant\Schema\Vocabulary;
  * them in, so nothing a compile could reach is out of sight. Expansion reads no
  * user, row or check context, so neither does this.
  *
- * A text is read as written, every binding still a placeholder: a value passed
- * in for one is not part of the text, and is not validated as if it were. What
- * is checked of the values is only that they fit the placeholders, when the
- * {@see ValidationInput} says to: every placeholder has one, every one given is
- * used, and each can stand where its placeholder was written. Whether the text
+ * A text is read as written, every binding still in the tree: a value passed in
+ * for one is not part of the text, and is not validated as if it were. What is
+ * checked of the values is only that they fit the bindings, when the
+ * {@see ValidationInput} says to: every binding has one, every one given is
+ * used, and each can stand where its binding was written. Whether the text
  * is the kind of answer its user asked for is the user's question, not this one.
  *
  * ## Where an error points

@@ -100,9 +100,9 @@ use Warrant\DSL\Parsing\Parsers\ParsingState;
 final class WarrantParser
 {
     /**
-     * Parse Warrant syntax of any form as it was written, its bindings left as
-     * the placeholders they are, every node placed where it was written. A
-     * string is rule text with no bindings. $producer says what handed the
+     * Parse Warrant syntax of any form as it was written, its bindings left in
+     * the tree with no value put in their place, every node placed where it was
+     * written. A string is rule text with no bindings. $producer says what handed the
      * syntax over; with none, nothing has yet.
      */
     public static function parse(string|BoundSyntax $syntax, ?SyntaxProducer $producer = null): WarrantSyntax
@@ -118,7 +118,7 @@ final class WarrantParser
      * syntax errors as diagnostics instead of throwing them.
      *
      * The tree is the one {@see parse()} reads, its bindings left
-     * as placeholders. Every lexical error is reported, and the read goes on
+     * as written. Every lexical error is reported, and the read goes on
      * past it. So does every grammar error between or inside rule entries and
      * `for` blocks. A missing bracket or keyword is read as though it were
      * there, a missing condition as a {@see \Warrant\DSL\Parsing\ASTNodes\MissingExpressionNode},

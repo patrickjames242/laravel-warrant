@@ -160,7 +160,7 @@ is unsafe, since a quote inside a string literal ends it early. And a closure
 denial message has no inline form at all, so a binding is the only way one reaches
 the language.
 
-A body's placeholders are its own. Each binding takes its value from the text it
+A body's bindings are its own. Each binding takes its value from the text it
 was written in, so a body's `:team` and a `:team` in the rule set that includes
 it never meet.
 

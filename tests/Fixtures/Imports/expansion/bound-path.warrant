@@ -1,0 +1,5 @@
+@import :elsewhere
+
+for course_sections {
+    they can view
+}

@@ -43,13 +43,14 @@ final class ImportResolver
 
     /**
      * Let $alias stand for the file or directory at $path. An alias starts with
-     * neither `.` nor `/`, which start the other two kinds of path.
+     * none of `.`, `/` and `:`, which start a relative path, a path from the base
+     * path and a binding.
      */
     public function alias(string $alias, string $path): void
     {
-        if ($alias === '' || $alias[0] === '.' || $alias[0] === '/') {
+        if ($alias === '' || in_array($alias[0], ['.', '/', ':'], true)) {
             throw new InvalidArgumentException(sprintf(
-                'An import alias starts with neither . nor /, which start a relative path and a path from the base path; got [%s].',
+                'An import alias starts with none of . / and :, which start a relative path, a path from the base path and a binding; got [%s].',
                 $alias,
             ));
         }

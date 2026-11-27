@@ -84,7 +84,7 @@ class Warrant extends Facade
      * off: `Warrant::parseFile(resource_path('warrant/timesheets'))` reads
      * `timesheets.warrant`.
      *
-     * @param array<string, mixed> $bindings Values for `:name` placeholders, by name.
+     * @param array<string, mixed> $bindings Values for its `:name` bindings, by name.
      */
     public static function parseFile(string $path, array $bindings = []): WarrantSyntax
     {

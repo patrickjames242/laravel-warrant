@@ -8,6 +8,7 @@ use Warrant\DSL\Parsing\ASTNodes\BindingNode;
 use Warrant\DSL\Parsing\ASTNodes\CanClauseNode;
 use Warrant\DSL\Parsing\ASTNodes\CannotClauseNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\SqlRef;
@@ -31,12 +32,13 @@ trait ValidatesBindings
     private const BINDING_IN_DENIAL_MESSAGE_SLOT = 'denial message';
     private const BINDING_IN_ABILITY_LIST_SLOT = 'ability list';
     private const BINDING_IN_ONE_ABILITY_SLOT = 'one ability';
+    private const BINDING_IN_IMPORT_PATH_SLOT = 'import path';
 
     /**
      * The bindings of each text $syntax was read from fit the values given for
-     * them: every placeholder has a value, every value given is used, and an
-     * `@sql` body, a denial message, an ability list or the ability a
-     * `can(...)` asks about has a value that can stand there.
+     * them: every binding has a value, every value given is used, and an
+     * `@sql` body, a denial message, an ability list, the ability a `can(...)`
+     * asks about or an import's path has a value that can stand there.
      */
     private function assertBindingsFit(WarrantSyntax $syntax): void
     {
@@ -47,8 +49,8 @@ trait ValidatesBindings
         $sources = [spl_object_id($syntax->source) => $syntax->source];
         $bindingsBySource = [spl_object_id($syntax->source) => []];
 
-        /* A prelude's `when` conditions may hold placeholders, as any condition
-           may; its imports hold none. */
+        /* A prelude's `when` conditions may hold bindings, as any condition may,
+           and so may its imports' paths. */
         $bindings = array_merge([], ...array_map(static fn (INode $child): array => self::bindingsIn($child), [...$syntax->prelude, ...$syntax->children]));
 
         foreach ($bindings as [$binding, $slot]) {
@@ -99,6 +101,14 @@ trait ValidatesBindings
             );
         }
 
+        if ($slot === self::BINDING_IN_IMPORT_PATH_SLOT && ! is_string($value)) {
+            $this->fail(
+                DiagnosticCode::InvalidBindingValue,
+                sprintf('An import path binding must resolve to a string, got %s.', get_debug_type($value)),
+                $binding->location,
+            );
+        }
+
         if ($slot === self::BINDING_IN_DENIAL_MESSAGE_SLOT && ! is_string($value) && ! $value instanceof Closure) {
             $this->fail(
                 DiagnosticCode::InvalidBindingValue,
@@ -120,7 +130,7 @@ trait ValidatesBindings
 
     /**
      * Every value given for $source's text is used by one of its $bindings. A
-     * mistake points at the end of the text, since no placeholder is to blame.
+     * mistake points at the end of the text, since no binding is to blame.
      *
      * @param list<array{0: BindingNode, 1: string}> $bindings
      */
@@ -143,7 +153,7 @@ trait ValidatesBindings
     /**
      * Every binding in $node, with the slot it is written in: the body of an `@sql`
      * reference, a denial message, an ability list, the ability a `can(...)`
-     * asks about, or else an argument.
+     * asks about, an import's path, or else an argument.
      *
      * @return list<array{0: BindingNode, 1: string}>
      */
@@ -163,6 +173,7 @@ trait ValidatesBindings
                     || $node instanceof AbilityBlockNode || $node instanceof IncludeInvocationNode)
                     && in_array($child, $node->abilities, true) => self::BINDING_IN_ABILITY_LIST_SLOT,
                 $node instanceof CrossSchemaCanNode && $child === $node->ability => self::BINDING_IN_ONE_ABILITY_SLOT,
+                $node instanceof ImportNode && $child === $node->path => self::BINDING_IN_IMPORT_PATH_SLOT,
                 default => self::BINDING_IN_ARGUMENT_SLOT,
             })];
         }

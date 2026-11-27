@@ -59,7 +59,7 @@ it('checks the values of the bindings while validating', function () {
         ->toThrow(RuleValidationException::class, 'No binding provided for ":missing"');
 });
 
-it('keeps each placeholder in the valid tree, its value looked up through its source', function () {
+it('keeps each binding in the valid tree, its value looked up through its source', function () {
     $parameter = registeredValid(new BoundSyntax('if is_teacher(:x) they can view', ['x' => 5]))->rule()->conditions->parameters[0];
 
     expect($parameter)->toBeInstanceOf(BindingNode::class)

@@ -88,7 +88,7 @@ Warrant::parse('for documents { they can view }')->validate()->ruleSet();       
 Warrant::parse('for documents { … } for folders { … }')->validate()->forSchema('documents'); // ?RuleSetNode
 ```
 
-Two global helpers hold rule text with the values for its placeholders, as a
+Two global helpers hold rule text with the values for its bindings, as a
 `BoundSyntax`. `rules()`, a rule template or a derived condition may return one,
 and `parse()` reads one:
 

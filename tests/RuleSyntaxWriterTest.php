@@ -62,6 +62,15 @@ it('writes the prelude before the rules, as the formatter lays it out', function
         ->and($syntax->toBoundSyntax()->bindings)->toBe([]);
 });
 
+it('writes a binding as a path as its value, or as a binding in bound mode', function () {
+    $syntax = WarrantSyntax::parse(new BoundSyntax("@import :roles\nfor docs { they can view }", ['roles' => './roles/editor']))
+        ->validateWithoutSchemas();
+
+    expect($syntax->toSyntax())->toBe("@import ./roles/editor\n\nfor docs { they can view }")
+        ->and($syntax->toBoundSyntax()->syntax)->toBe("@import :b0\n\nfor docs { they can view }")
+        ->and($syntax->toBoundSyntax()->bindings)->toBe(['b0' => './roles/editor']);
+});
+
 // -- parentheses, as the formatter writes them --------------------------------
 
 it('writes the parentheses the precedence needs, and around an and inside an or', function (string $in, string $expectedIf) {

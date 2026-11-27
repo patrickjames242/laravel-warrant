@@ -176,10 +176,10 @@ it('reports a path written for one kind of machine', function (string $path) {
     'a Windows drive' => ['C:/warrant/documents'],
 ]);
 
-it('refuses an alias that starts like another kind of path', function (string $alias) {
+it('refuses an alias that starts like another kind of path, or a binding', function (string $alias) {
     expect(fn () => fixtureResolver([$alias => IMPORT_FIXTURES.'/shared']))
-        ->toThrow(InvalidArgumentException::class, 'An import alias starts with neither . nor /');
-})->with(['./shared', '/shared', '']);
+        ->toThrow(InvalidArgumentException::class, 'An import alias starts with none of . / and :');
+})->with(['./shared', '/shared', ':shared', '']);
 
 // -- the application's resolver -------------------------------------------------
 

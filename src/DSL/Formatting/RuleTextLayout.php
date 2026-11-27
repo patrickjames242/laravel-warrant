@@ -1032,7 +1032,7 @@ final class RuleTextLayout
 
     /**
      * An `@import` and its path: unquoted where the path reads back the same
-     * that way, and quoted otherwise.
+     * that way, quoted otherwise, and a binding as written.
      *
      * @param bool $endsItsLine Whether nothing but the end of the line or a `}`
      *   follows the import. An unquoted path runs on to one of those, so one
@@ -1040,6 +1040,10 @@ final class RuleTextLayout
      */
     private function importText(ImportNode $import, bool $endsItsLine): string
     {
+        if ($import->path instanceof BindingNode) {
+            return '@import :'.$import->path->name;
+        }
+
         $path = $import->path->value;
 
         return '@import '.($endsItsLine && self::readsUnquoted($path) ? $path : self::quoted($path));

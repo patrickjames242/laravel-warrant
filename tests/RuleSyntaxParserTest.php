@@ -745,7 +745,7 @@ it('rejects a bare because with no message', function () {
 
 // -- Invalid syntax -----------------------------------------------------------
 
-it('rejects bindings that do not match their placeholders', function (string $syntax, array $bindings, string $needle) {
+it('rejects values that do not match their bindings', function (string $syntax, array $bindings, string $needle) {
     expect(fn () => WarrantSyntax::parse(new BoundSyntax($syntax, $bindings))->validateWithoutSchemas()->scopedTo('timesheets'))
         ->toThrow(RuleValidationException::class, $needle);
 })->with([

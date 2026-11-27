@@ -516,7 +516,7 @@ it('passes over the wildcard, which names no ability in particular', function ()
     expect(fn () => compileDocIds('they can *', 'view'))->not->toThrow(InvalidArgumentException::class);
 });
 
-it('refuses to compile the placeholder an analysis reads in place of a missing condition', function () {
+it('refuses to compile the stand-in an analysis reads in place of a missing condition', function () {
     $ruleSet = expandedFor(
         new RuleSetNode(nameNode('docs'), [new RuleNode(new MissingExpressionNode(SyntaxLocation::noProducer()), [new CanClauseNode([nameNode('view')], null, SyntaxLocation::noProducer())], [], SyntaxLocation::noProducer())], SyntaxLocation::noProducer()),
         new CompilerDocSchema,
@@ -528,7 +528,7 @@ it('refuses to compile the placeholder an analysis reads in place of a missing c
     ))->toThrow(InvalidArgumentException::class, 'A rule with a missing condition cannot be compiled');
 });
 
-it('refuses to compile the placeholder an analysis reads in place of a missing argument', function () {
+it('refuses to compile the stand-in an analysis reads in place of a missing argument', function () {
     $ruleSet = expandedFor(
         new RuleSetNode(nameNode('docs'), [new RuleNode(new ConditionNode(nameNode('is_owner'), [argumentNode(new MissingArgumentNode(SyntaxLocation::noProducer()))], SyntaxLocation::noProducer()), [new CanClauseNode([nameNode('view')], null, SyntaxLocation::noProducer())], [], SyntaxLocation::noProducer())], SyntaxLocation::noProducer()),
         new CompilerDocSchema,

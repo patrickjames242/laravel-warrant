@@ -54,8 +54,8 @@ use Warrant\DSL\Parsing\BoundSyntax;
  *   written, and the raw values are collected under those names into a
  *   {@see BoundSyntax}. Lossless for any PHP value.
  *
- * A binding is written as the value its own source gives it, so a placeholder
- * reads back the same in either form.
+ * A binding is written as the value its own source gives it, so it reads back
+ * the same in either form.
  *
  * The tree is written on one line, with only the parentheses the DSL's
  * `not` > `and` > `or` precedence needs, and the {@see WarrantFormatter} then
@@ -160,11 +160,15 @@ final class RuleSyntaxWriter
     /**
      * Render an `@import` with its path quoted, since the tree is written on one
      * line, where an unquoted path would run on into what follows it. The
-     * formatter leaves the quotes off where the path ends its line.
+     * formatter leaves the quotes off where the path ends its line. A path
+     * written as a binding is a binding of the writer's own in bound mode,
+     * and its value otherwise.
      */
     private function writeImport(ImportNode $import): string
     {
-        return '@import ' . $this->literal($import->path->value);
+        $path = $import->path;
+
+        return '@import ' . ($path instanceof BindingNode && $this->bound ? $this->bind($path->value()) : $this->literal($this->value($path)));
     }
 
     /**

@@ -165,16 +165,16 @@ final class Lexer
 
     /**
      * Whether an unquoted path follows the `@import` just read, on its line.
-     * Spaces and tabs before it are passed over. A quote starts a string, which
-     * is read as any string is; a line break, `}`, `#` or the end of the source
-     * means no path is written here.
+     * Spaces and tabs before it are passed over. A quote starts a string and a
+     * `:` a binding, each read as anywhere else; a line break, `}`, `#` or
+     * the end of the source means no path is written here.
      */
     private function unquotedImportPathAhead(): bool
     {
         $this->pos += strspn($this->source, self::IMPORT_PATH_SPACING, $this->pos);
 
         return $this->pos < $this->length
-            && ! str_contains(self::WHITESPACE . self::IMPORT_PATH_ENDS . "'\"", $this->source[$this->pos]);
+            && ! str_contains(self::WHITESPACE . self::IMPORT_PATH_ENDS . "'\":", $this->source[$this->pos]);
     }
 
     /**

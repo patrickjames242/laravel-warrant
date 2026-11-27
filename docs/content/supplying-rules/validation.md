@@ -77,7 +77,7 @@ That turns "a typo in a stored rule silently grants or denies" into a failing te
 ## What validation checks
 
 Syntax is checked earlier, at parse time, and throws eagerly with a caret. What
-`validate()` adds is bindings, that every placeholder has a value of the right
+`validate()` adds is bindings, that every binding has a value of the right
 kind and every value is used, and names, against the registered schema:
 
 - every ability named by a `can` or `cannot` is declared;

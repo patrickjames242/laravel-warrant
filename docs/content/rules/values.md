@@ -37,7 +37,7 @@ Arrays and objects cannot be written inline. Pass those through a binding.
 
 ## Named bindings
 
-`:name` placeholders filled from an array. The name is what matters, so one value
+`:name` bindings filled from an array. The name is what matters, so one value
 may be used any number of times, anywhere in the string, and array order is
 irrelevant:
 
@@ -71,7 +71,7 @@ public function inTeams(RowConditionContext $c, array $teams): Builder
 }
 ```
 
-**Every placeholder needs a value, and every value must be used.** A missing
+**Every binding needs a value, and every value must be used.** A missing
 binding or an unused one is an error:
 
 ```text

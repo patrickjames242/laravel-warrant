@@ -13,6 +13,7 @@ use Warrant\DSL\Parsing\ASTNodes\ConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\ConstantRef;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
+use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\LiteralNode;
@@ -128,6 +129,7 @@ trait ReplacesBindingsAndConstants
                 self::abilitiesWithBindingsReplaced($node->abilities),
                 $node->location,
             ),
+            $node instanceof ImportNode => new ImportNode($replaced($node->path), $node->location),
             $node instanceof AbilityBlockNode => new AbilityBlockNode(self::abilitiesWithBindingsReplaced($node->abilities), $eachReplaced($node->entries), $node->location),
             $node instanceof WhenBlockNode => new WhenBlockNode(
                 $replaced($node->condition),

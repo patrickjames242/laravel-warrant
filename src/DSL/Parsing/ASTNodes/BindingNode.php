@@ -6,9 +6,9 @@ use LogicException;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 
 /**
- * A placeholder for a value supplied beside the rule text: `:name`. It may
- * stand wherever an argument may, wherever an ability may, as the body of an
- * `@sql` reference, and as a denial message.
+ * A binding: `:name` in rule text, standing for a value supplied beside it.
+ * It may stand wherever an argument may, wherever an ability may, as the body
+ * of an `@sql` reference, as a denial message, and as an import's path.
  *
  * It stays in the tree as written, and finds its value by its name among the
  * bindings of the source it was written in. The expander puts the value in its

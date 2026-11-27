@@ -81,7 +81,7 @@ That is why it highlights an array returned from `rules()` on a schema, which th
 ## What you get
 
 The same colouring as everywhere else: keywords, operators, symbolic references,
-placeholders, string literals, comments, and names.
+bindings, string literals, comments, and names.
 
 ## Typing
 

@@ -4,6 +4,7 @@ namespace Warrant\DSL\Expanding\Concerns;
 
 use LogicException;
 use Warrant\DSL\Expanding\ExpansionTrail;
+use Warrant\DSL\Parsing\ASTNodes\BindingNode;
 use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\ValidSyntax;
@@ -67,7 +68,9 @@ trait ExpandsImports
 
         $rules = [];
 
-        foreach ($imports->resolve($import->path->value, $import->location->source->file()) as $file) {
+        $path = $import->path instanceof BindingNode ? $import->path->value() : $import->path->value;
+
+        foreach ($imports->resolve($path, $import->location->source->file()) as $file) {
             if ($this->isImported($file, $trail->whenBranches)) {
                 continue;
             }

@@ -5,7 +5,7 @@ use Warrant\DSL\Parsing\BoundSyntax;
 
 if (! function_exists('warrant')) {
     /**
-     * Rule text with the values for its placeholders, as a schema's `rules()`, the
+     * Rule text with the values for its bindings, as a schema's `rules()`, the
      * rule provider, a rule template or a derived condition may answer with.
      * `Warrant::parse()` reads one into a tree.
      *
@@ -14,7 +14,7 @@ if (! function_exists('warrant')) {
      * Where it is called is kept, so an error in the text can point at the line
      * of PHP that wrote it, wherever that is.
      *
-     * @param array<string, mixed> $bindings Values for `:name` placeholders, by name.
+     * @param array<string, mixed> $bindings Values for its `:name` bindings, by name.
      */
     function warrant(string $syntax, array $bindings = []): BoundSyntax
     {
@@ -26,13 +26,13 @@ if (! function_exists('warrant')) {
 
 if (! function_exists('warrant_file')) {
     /**
-     * The rule text in a file, with the values for its placeholders: the
+     * The rule text in a file, with the values for its bindings: the
      * `.warrant` extension may be left off. `Warrant::parseFile()` reads one
      * into a tree.
      *
      *     return warrant_file(resource_path('warrant/timesheets'));
      *
-     * @param array<string, mixed> $bindings Values for `:name` placeholders, by name.
+     * @param array<string, mixed> $bindings Values for its `:name` bindings, by name.
      */
     function warrant_file(string $path, array $bindings = []): BoundSyntax
     {

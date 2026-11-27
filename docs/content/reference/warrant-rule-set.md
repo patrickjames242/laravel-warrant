@@ -67,7 +67,7 @@ public function toSyntax(): string;
 public function toBoundSyntax(): BoundSyntax;
 ```
 
-Bindings stay in the tree as `BindingNode` placeholders; `value()` on one looks
+Bindings stay in the tree as `BindingNode`s; `value()` on one looks
 its value up in the source it was written in. The values are put in place when a
 guard expands the rules.
 

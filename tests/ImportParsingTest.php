@@ -5,6 +5,7 @@ require_once __DIR__.'/Support/TestSupport.php';
 use Warrant\DSL\Lexing\Lexer;
 use Warrant\DSL\Lexing\Token;
 use Warrant\DSL\Lexing\TokenType;
+use Warrant\DSL\Parsing\ASTNodes\BindingNode;
 use Warrant\DSL\Parsing\ASTNodes\ImportNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
@@ -38,7 +39,7 @@ function importTokens(string $source): array
 function preludeShape(array $entries): array
 {
     return array_map(static fn (INode $entry): mixed => match (true) {
-        $entry instanceof ImportNode => $entry->path->value,
+        $entry instanceof ImportNode => $entry->path instanceof BindingNode ? ':'.$entry->path->name : $entry->path->value,
         $entry instanceof WhenBlockNode => $entry->otherwiseEntries === null
             ? ['when' => preludeShape($entry->entries)]
             : ['when' => preludeShape($entry->entries), 'otherwise' => preludeShape($entry->otherwiseEntries)],
@@ -112,6 +113,22 @@ it('reads no path when none is written on the line of the @import', function () 
         [TokenType::IDENTIFIER, 'docs'],
         [TokenType::EOF, ''],
     ]);
+});
+
+it('reads a binding after @import as a binding, not a path', function () {
+    expect(importTokens("@import :roles\nfor docs"))->toBe([
+        [TokenType::IMPORT_REF, '@import'],
+        [TokenType::NAMED_BINDING, ':roles'],
+        [TokenType::FOR, 'for'],
+        [TokenType::IDENTIFIER, 'docs'],
+        [TokenType::EOF, ''],
+    ]);
+});
+
+it('reads a binding as an import\'s path', function () {
+    $syntax = WarrantParser::parse("@import :roles\nwhen is_admin { @import :admin }\nfor docs { }");
+
+    expect(preludeShape($syntax->prelude))->toBe([':roles', ['when' => [':admin']]]);
 });
 
 it('gives an unquoted path its text as its value', function () {

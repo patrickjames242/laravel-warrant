@@ -165,7 +165,7 @@ it('rejects an empty template key on the attribute', function () {
 
 // -- the body -----------------------------------------------------------------
 
-it('answers with a plain string when the body has no placeholders', function () {
+it('answers with a plain string when the body has no bindings', function () {
     expect((new TemplatedSchema)->requiresApproval())
         ->toBe("if not is_approved they cannot because 'Needs approval.'");
 });
