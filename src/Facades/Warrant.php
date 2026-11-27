@@ -3,6 +3,7 @@
 namespace Warrant\Facades;
 
 use Illuminate\Support\Facades\Facade;
+use Warrant\DSL\Imports\ImportResolver;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\WarrantManager;
@@ -88,5 +89,19 @@ class Warrant extends Facade
     public static function parseFile(string $path, array $bindings = []): WarrantSyntax
     {
         return WarrantSyntax::parseFile($path, $bindings);
+    }
+
+    /**
+     * Let $alias stand for the rule file or directory at $path in every
+     * `@import`, beside the aliases `config/warrant.php` sets. For a package,
+     * from its service provider's boot():
+     *
+     *     Warrant::importAlias('@billing', __DIR__.'/../warrant');
+     *
+     * Then `@import @billing/invoices` reads that package's `invoices.warrant`.
+     */
+    public static function importAlias(string $alias, string $path): void
+    {
+        app(ImportResolver::class)->alias($alias, $path);
     }
 }

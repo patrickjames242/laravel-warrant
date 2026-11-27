@@ -3,6 +3,8 @@
 namespace Warrant\DSL\Parsing;
 
 use InvalidArgumentException;
+use ReflectionException;
+use ReflectionMethod;
 use Warrant\DSL\Parsing\ASTNodes\ConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Validation\GenericMode;
@@ -152,6 +154,31 @@ final readonly class SyntaxProducer
             $this->invokedBy instanceof IncludeInvocationNode => $this->invokedBy->arguments,
             default => [],
         };
+    }
+
+    /**
+     * The method whose answer the syntax is: a schema's or rule provider's
+     * `rules()`, or the method of a rule template or derived condition. Null for
+     * syntax no method answered with, or one that cannot be found.
+     */
+    public function answeringMethod(): ?ReflectionMethod
+    {
+        [$class, $method] = match ($this->kind) {
+            SyntaxProducerKind::SchemaRules => [$this->schemaClass, 'rules'],
+            SyntaxProducerKind::RuleProvider => [$this->providerClass, 'rules'],
+            SyntaxProducerKind::RuleTemplate, SyntaxProducerKind::DerivedCondition => [$this->schemaClass, $this->methodName],
+            default => [null, null],
+        };
+
+        if ($class === null || $method === null) {
+            return null;
+        }
+
+        try {
+            return new ReflectionMethod($class, $method);
+        } catch (ReflectionException) {
+            return null;
+        }
     }
 
     /**

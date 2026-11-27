@@ -2,13 +2,10 @@
 
 namespace Warrant\DSL\Parsing\Positions;
 
-use ReflectionException;
-use ReflectionMethod;
 use Warrant\DSL\Fragments\Fragment;
 use Warrant\DSL\Fragments\FragmentExtractor;
 use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\DSL\Parsing\SyntaxProducer;
-use Warrant\DSL\Parsing\SyntaxProducerKind;
 
 /**
  * Finds where in a file a stretch of rule text is written, so an error can point
@@ -43,7 +40,7 @@ final class RuleTextInFile
             return self::inPhpFile($bound, $bound->calledInFile, $offset, $endOffset, $bound->calledOnLine, null);
         }
 
-        $method = self::answeringMethod($producer);
+        $method = $producer?->answeringMethod();
 
         if ($method === null || $method->getFileName() === false) {
             return null;
@@ -89,30 +86,5 @@ final class RuleTextInFile
             $fragment->fileOffsetOf($offset),
             $fragment->fileOffsetOf($endOffset, isEnd: true),
         );
-    }
-
-    /**
-     * The method whose answer the text is: a schema's or rule provider's
-     * `rules()`, or the method of a rule template or derived condition. Null for
-     * text nothing answered with.
-     */
-    private static function answeringMethod(?SyntaxProducer $producer): ?ReflectionMethod
-    {
-        [$class, $method] = match ($producer?->kind) {
-            SyntaxProducerKind::SchemaRules => [$producer->schemaClass, 'rules'],
-            SyntaxProducerKind::RuleProvider => [$producer->providerClass, 'rules'],
-            SyntaxProducerKind::RuleTemplate, SyntaxProducerKind::DerivedCondition => [$producer->schemaClass, $producer->methodName],
-            default => [null, null],
-        };
-
-        if ($class === null || $method === null) {
-            return null;
-        }
-
-        try {
-            return new ReflectionMethod($class, $method);
-        } catch (ReflectionException) {
-            return null;
-        }
     }
 }

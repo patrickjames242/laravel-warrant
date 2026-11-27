@@ -194,6 +194,23 @@ enum DiagnosticCode: string
     /** A condition or rule template a global schema declares that a global listed before it declares too. */
     case DuplicateGlobalName = 'duplicate-global-name';
 
+    // -- imports: a path that names no rule file --------------------------------
+
+    /** An import path written with a `\` separator or a Windows drive, which reads only on one kind of machine. */
+    case ImportPathNotPortable = 'import-path-not-portable';
+
+    /** A relative import path in text that belongs to no file, so it has nothing to be relative to. */
+    case RelativeImportWithoutFile = 'relative-import-without-file';
+
+    /** An import path that is neither relative nor from the base path, and matches no alias. */
+    case UnknownImportAlias = 'unknown-import-alias';
+
+    /** An import path that names no rule file and no directory. */
+    case ImportPathUnresolved = 'import-path-unresolved';
+
+    /** An import path naming a directory the directory importer finds no rule file in. */
+    case ImportDirectoryWithoutIndex = 'import-directory-without-index';
+
     /** A rule the schema cannot accept for a reason none of the kinds above names, as one its own code gives. */
     case InvalidRule = 'invalid-rule';
 }

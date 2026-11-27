@@ -10,6 +10,8 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
+use Warrant\DSL\Imports\ImportResolver;
+use Warrant\DSL\Imports\IndexFileImporter;
 use Warrant\Gate\WarrantGateBridge;
 use Warrant\Middleware\WarrantMiddleware;
 use Warrant\Registry\SchemaRegistry;
@@ -26,6 +28,12 @@ final class WarrantServiceProvider extends ServiceProvider
                 (array) $app['config']->get('warrant.schemas', []),
                 array_values((array) $app['config']->get('warrant.global', [])),
             )
+        ));
+
+        $this->app->singleton(ImportResolver::class, fn (Application $app): ImportResolver => new ImportResolver(
+            (string) $app['config']->get('warrant.imports.base_path', $app->basePath()),
+            (array) $app['config']->get('warrant.imports.aliases', []),
+            $app->make((string) $app['config']->get('warrant.imports.directory_importer', IndexFileImporter::class)),
         ));
 
         /* The global rule provider is optional: left unset, a guard's rules are

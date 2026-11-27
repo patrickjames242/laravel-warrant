@@ -45,4 +45,25 @@ final class SyntaxSource
     {
         $this->producer = $producer;
     }
+
+    /**
+     * The file the syntax belongs to, which a relative `@import` in it is
+     * relative to: the `.warrant` file it was read from, the PHP file that called
+     * `warrant()` with it, the document an editor read it from, or the file
+     * declaring the method that answered with it. That last is a trait's file for
+     * a method a class takes from a trait. Null when it belongs to none.
+     *
+     * A plain string resolves against the method that returned it, which is not
+     * where it was typed when one class builds the string and another returns
+     * it; `warrant()` records where it was written.
+     */
+    public function file(): ?string
+    {
+        $file = $this->bound?->path
+            ?? $this->bound?->calledInFile
+            ?? $this->producer?->path
+            ?? $this->producer?->answeringMethod()?->getFileName();
+
+        return $file === false ? null : $file;
+    }
 }

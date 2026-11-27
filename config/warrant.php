@@ -64,4 +64,31 @@ return [
      * must have a row in this model's table.
      */
     'user_model' => null,
+
+    /*
+     * How an `@import` in rule text finds the files it names. A path's first
+     * character says how it resolves:
+     *
+     *   @import ./roles/editor              beside the file the import is written in
+     *   @import /resources/rules/documents  from base_path below
+     *   @import @shared/tenancy             through an alias below
+     *
+     * The `.warrant` extension may be left off. A path naming a directory
+     * imports the files the directory importer gives for it: by default, the
+     * directory's index.warrant.
+     */
+    'imports' => [
+        // What a path starting with / is relative to: the application's root,
+        // so a path from it reads as where the file is in the project.
+        'base_path' => base_path(),
+
+        // Alias => the file or directory it stands for. An alias starts with
+        // neither . nor /. A package can add its own with Warrant::importAlias().
+        'aliases' => [
+            // '@shared' => base_path('resources/rules/shared'),
+        ],
+
+        // A class implementing Warrant\DSL\Imports\IDirectoryImporter.
+        'directory_importer' => Warrant\DSL\Imports\IndexFileImporter::class,
+    ],
 ];
