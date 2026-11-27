@@ -65,21 +65,22 @@ class WarrantLexer : LexerBase() {
                 tokenEnd = consumeWhile(pos) { it != '\n' }
                 tokenType = WarrantTokenTypes.COMMENT
             }
+            c != '\'' && c != '"' && c != ':' && followsImport(pos) -> scanImportPath(pos)
             c == '\'' || c == '"' -> scanString(pos)
             c == '@' -> {
-                // The value references @context / @column / @sql, and the directive
-                // @include. Tolerant of any @word: Lexer.php accepts exactly those
-                // four and rejects the rest, but for colouring we take the @word and
-                // pick the token by which one it is (default: context).
+                // The value references @context / @column / @sql, and the directives
+                // @include and @import. Tolerant of any @word: Lexer.php accepts
+                // exactly those five and rejects the rest, but for colouring we take
+                // the @word and pick the token by which one it is (default: context).
                 //
-                // @include colours as a keyword rather than as a reference because
-                // that is what it is — a directive standing where a rule stands,
-                // not a value standing where an argument stands.
+                // @include and @import colour as keywords rather than as references
+                // because that is what they are — directives standing where a rule
+                // stands, not values standing where an argument stands.
                 tokenEnd = consumeWhile(pos + 1) { isIdentPart(it) }
                 tokenType = when (buffer.subSequence(pos, tokenEnd).toString()) {
                     "@column" -> WarrantTokenTypes.COLUMN_REF
                     "@sql" -> WarrantTokenTypes.SQL_REF
-                    "@include" -> WarrantTokenTypes.KEYWORD
+                    "@include", "@import" -> WarrantTokenTypes.KEYWORD
                     else -> WarrantTokenTypes.CONTEXT_REF
                 }
             }
@@ -104,6 +105,34 @@ class WarrantLexer : LexerBase() {
             c == '*' || c == '=' -> single(pos, WarrantTokenTypes.OPERATOR)
             else -> single(pos, TokenType.BAD_CHARACTER)
         }
+    }
+
+    /**
+     * Whether [pos] starts an unquoted import path: it follows `@import` and the
+     * spaces after it on the same line. The lexer is stateless, so it looks back
+     * at the text rather than remembering the `@import` it read, and reads a path
+     * whole wherever the platform restarts it.
+     */
+    private fun followsImport(pos: Int): Boolean {
+        var i = pos - 1
+        while (i >= 0 && (buffer[i] == ' ' || buffer[i] == '\t')) i--
+        val directive = "@import"
+        return i < pos - 1 && i + 1 >= directive.length &&
+            buffer.subSequence(i + 1 - directive.length, i + 1).toString() == directive
+    }
+
+    /**
+     * An unquoted import path, as Lexer.php reads one: everything up to the end
+     * of its line, a `}` or a `#`, less the spaces before that. A path holds
+     * characters that mean something else everywhere else, so it is read whole,
+     * and coloured as a string.
+     */
+    private fun scanImportPath(pos: Int) {
+        val run = consumeWhile(pos) { it != '\n' && it != '\r' && it != '}' && it != '#' }
+        var end = run
+        while (end > pos && (buffer[end - 1] == ' ' || buffer[end - 1] == '\t')) end--
+        tokenEnd = end
+        tokenType = WarrantTokenTypes.STRING
     }
 
     private fun single(pos: Int, type: IElementType) {

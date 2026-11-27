@@ -2,6 +2,7 @@
 
 namespace Warrant\LanguageServer\Features;
 
+use Warrant\DSL\Imports\UnresolvedImportException;
 use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Documents\Uri;
 use Warrant\LanguageServer\Positions\SlotKind;
@@ -15,7 +16,8 @@ final class Definition
 {
     /**
      * The location of the declaration of the name at $position, or null when it
-     * is on no name or the declaration is not known.
+     * is on no name or the declaration is not known. On an import path, the
+     * first rule file it names.
      *
      * @param Workspace $workspace What the server knows.
      * @param Document $document An open document.
@@ -24,6 +26,16 @@ final class Definition
      */
     public static function at(Workspace $workspace, Document $document, array $position): ?array
     {
+        $import = ImportPathAt::at($workspace, $document, $position);
+
+        if ($import !== null) {
+            try {
+                return self::location($import->files()[0] ?? null, 1);
+            } catch (UnresolvedImportException) {
+                return null;
+            }
+        }
+
         $located = Located::at($workspace, $document, $position);
         $context = $located?->context;
 

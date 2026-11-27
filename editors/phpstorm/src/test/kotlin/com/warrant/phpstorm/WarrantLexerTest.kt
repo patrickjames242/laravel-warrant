@@ -44,6 +44,25 @@ class WarrantLexerTest : BasePlatformTestCase() {
         assertEquals(listOf("for", "all", "of", "its"), keywords("for all of its folder anyone allowed office"))
     }
 
+    fun testReadsImportAsAKeywordAndItsUnquotedPathWholeAsAString() {
+        val text = "@import ./roles/admin rules  # why\nwhen a { @import /x }"
+        assertEquals(listOf("@import", "when", "@import"), keywords(text))
+        assertEquals(listOf(8 to 27, 52 to 54), strings(text))
+    }
+
+    fun testReadsAQuotedImportPathAsAStringAndABindingAsABinding() {
+        assertEquals(listOf(8 to 17), strings("@import '@shared' :x"))
+        assertEquals(listOf<Pair<Int, Int>>(), strings("@import :roles"))
+    }
+
+    fun testReadsAnImportPathWholeWhenLexingStartsAtIt() {
+        val text = "@import ./roles/editor"
+        val lexer = WarrantLexer()
+        lexer.start(text, 8, text.length, 0)
+        assertEquals(WarrantTokenTypes.STRING, lexer.tokenType)
+        assertEquals(text.length, lexer.tokenEnd)
+    }
+
     /** The text of each keyword the lexer finds in $text. */
     private fun keywords(text: String): List<String> {
         val lexer = WarrantLexer()

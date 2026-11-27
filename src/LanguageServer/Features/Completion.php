@@ -83,6 +83,12 @@ final class Completion
      */
     public static function at(Workspace $workspace, Document $document, array $position, bool $snippets = false): array
     {
+        $import = ImportPathAt::at($workspace, $document, $position);
+
+        if ($import !== null) {
+            return ImportPathCompletion::of($import, $document);
+        }
+
         $located = Located::at($workspace, $document, $position);
 
         if ($located === null) {

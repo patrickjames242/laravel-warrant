@@ -7,6 +7,7 @@ use Warrant\LanguageServer\Documents\AnalyzedFragment;
 use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Documents\ProjectFiles;
 use Warrant\LanguageServer\Documents\Uri;
+use Warrant\LanguageServer\Vocabulary\ImportSettings;
 use Warrant\LanguageServer\Vocabulary\VocabularyIndex;
 use Warrant\PhpSource\ClassFileLocator;
 
@@ -292,8 +293,22 @@ final class Workspace
      * @param Document $document An open document.
      * @return list<AnalyzedFragment>
      */
+    /**
+     * How the project's imports find their files, or null when that is not
+     * known or the schemas are not being read.
+     */
+    public function importSettings(): ?ImportSettings
+    {
+        return $this->mode === VocabularyMode::Off ? null : $this->vocabulary->imports;
+    }
+
     public function analyze(Document $document): array
     {
-        return $document->analyzed($this->catalog(), $this->generation, $this->classFiles());
+        return $document->analyzed(
+            $this->catalog(),
+            $this->generation,
+            $this->classFiles(),
+            $this->importSettings(),
+        );
     }
 }

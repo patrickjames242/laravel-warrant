@@ -7,6 +7,7 @@
     { "include": "#comments" },
     { "include": "#strings" },
     { "include": "#column-ref" },
+    { "include": "#import-directive" },
     { "include": "#include-directive" },
     { "include": "#context-ref" },
     { "include": "#sql-ref" },
@@ -88,6 +89,14 @@
           }
         }
       ]
+    },
+    "import-directive": {
+      "comment": "`@import <path>` \u2014 the directive that brings in the rules of another rule file. Highlights `@import` as a keyword, as #include-directive does `@include`. A path written without quotes runs to the end of its line, a `}` or a `#`, its trailing spaces left out, and is highlighted as a string; a quoted path is left to the string rules, and a `:name` binding to the binding rule. Listed before #context-ref so the shared `@` sigil is claimed by the exact match first.",
+      "match": "(@import)\\b(?:[ \\t]+((?![\"':])[^#}\\r\\n]*[^#}\\s]))?",
+      "captures": {
+        "1": { "name": "keyword.control.import.warrant" },
+        "2": { "name": "string.unquoted.import-path.warrant" }
+      }
     },
     "include-directive": {
       "comment": "`@include <template>` \u2014 the directive that expands a rule template into the rules it stands for. Highlights `@include` as a keyword rather than as a reference: it stands where a rule stands, not where an argument stands. The template name after it is tokenized by the identifier rule, and any `(<args>)` and `for <abilities>` that follow by the argument, keyword and identifier rules. Listed before #context-ref so the shared `@` sigil is claimed by the longer, exact match first.",

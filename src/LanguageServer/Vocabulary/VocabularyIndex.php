@@ -24,8 +24,10 @@ final readonly class VocabularyIndex implements ISchemaCatalog
     /**
      * @param array<string, IndexedSchema> $schemas By key.
      * @param list<IndexedSchema> $globals The global schemas, in order.
+     * @param ImportSettings|null $imports How the project's imports find their
+     *   files; null when that is not known, and no import path is checked.
      */
-    public function __construct(public array $schemas = [], public array $globals = [])
+    public function __construct(public array $schemas = [], public array $globals = [], public ?ImportSettings $imports = null)
     {
     }
 
@@ -151,7 +153,8 @@ final readonly class VocabularyIndex implements ISchemaCatalog
      * A schema in both keeps $preferred's names and definitions, with $fallback's
      * locations and descriptions filling in what $preferred does not know. The
      * global schemas are $preferred's list when it has one, filled in the same
-     * way, since the application reads the config exactly.
+     * way, since the application reads the config exactly, and so are the
+     * import settings.
      *
      * @param VocabularyIndex $preferred The more exact reading, from the running
      *   application.
@@ -174,6 +177,6 @@ final readonly class VocabularyIndex implements ISchemaCatalog
                 $preferred->globals,
             );
 
-        return new self($schemas, $globals);
+        return new self($schemas, $globals, $preferred->imports ?? $fallback->imports);
     }
 }

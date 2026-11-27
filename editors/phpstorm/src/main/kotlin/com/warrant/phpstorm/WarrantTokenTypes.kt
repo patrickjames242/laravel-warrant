@@ -16,10 +16,10 @@ class WarrantTokenType(debugName: String) : IElementType(debugName, WarrantLangu
  * Source of truth for the underlying rules: src/DSL/Lexing/Lexer.php.
  */
 object WarrantTokenTypes {
-    @JvmField val KEYWORD = WarrantTokenType("WARRANT_KEYWORD")            // if they can cannot because check and or not for with as its any all of when otherwise @include
+    @JvmField val KEYWORD = WarrantTokenType("WARRANT_KEYWORD")            // if they can cannot because check and or not for with as its any all of when otherwise @include @import
     @JvmField val CONSTANT = WarrantTokenType("WARRANT_CONSTANT")         // true false null
     @JvmField val IDENTIFIER = WarrantTokenType("WARRANT_IDENTIFIER")     // ability / condition / schema names
-    @JvmField val STRING = WarrantTokenType("WARRANT_STRING")            // '...'
+    @JvmField val STRING = WarrantTokenType("WARRANT_STRING")            // '...', and an unquoted @import path
     @JvmField val NUMBER = WarrantTokenType("WARRANT_NUMBER")            // 42, -3.5
     @JvmField val COMMENT = WarrantTokenType("WARRANT_COMMENT")          // # ...
     @JvmField val CONTEXT_REF = WarrantTokenType("WARRANT_CONTEXT_REF")  // @context

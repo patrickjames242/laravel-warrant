@@ -3,6 +3,7 @@
 namespace Warrant\LanguageServer\Documents;
 
 use Warrant\DSL\Parsing\ASTNodes\InvalidSyntax;
+use Warrant\DSL\Parsing\Diagnostic;
 use Warrant\DSL\Parsing\ASTNodes\ValidSyntax;
 use Warrant\DSL\Parsing\WarrantParser;
 use Warrant\DSL\Validation\ValidationInput;
@@ -11,6 +12,7 @@ use Warrant\PhpSource\ClassFileLocator;
 use Warrant\PhpSource\RuleProviderClasses;
 use Warrant\LanguageServer\Positions\LineIndex;
 use Warrant\LanguageServer\Positions\LinePosition;
+use Warrant\LanguageServer\Vocabulary\ImportSettings;
 use Warrant\LanguageServer\Vocabulary\VocabularyIndex;
 
 /**
@@ -114,10 +116,17 @@ final class Document
      * @param ClassFileLocator $classFiles Where the project's classes are
      *   declared, which say which `rules()` methods return rule text. They are
      *   read only for a PHP file that may hold rule text.
+     * @param ImportSettings|null $imports How the project's imports find their
+     *   files, so an import naming none is reported; null not to look. A
+     *   mistake the settings may be wrong about is not reported.
      * @return list<AnalyzedFragment>
      */
-    public function analyzed(?VocabularyIndex $index, int $generation, ClassFileLocator $classFiles = new ClassFileLocator): array
-    {
+    public function analyzed(
+        ?VocabularyIndex $index,
+        int $generation,
+        ClassFileLocator $classFiles = new ClassFileLocator,
+        ?ImportSettings $imports = null,
+    ): array {
         if ($this->analyzed !== null && $this->analyzedWith === $generation) {
             return $this->analyzed;
         }
@@ -145,15 +154,15 @@ final class Document
         ))->extract($this->path, $this->text);
 
         $this->analyzed = array_map(
-            function ($fragment) use ($index): AnalyzedFragment {
+            function ($fragment) use ($index, $imports): AnalyzedFragment {
                 $analysis = WarrantParser::analyze($fragment->text, $fragment->producer($this->path));
-                $checked = ValidSyntax::check($analysis->syntax, new ValidationInput($index, checkBindingValues: false));
+                $checked = ValidSyntax::check($analysis->syntax, new ValidationInput($index, checkBindingValues: false, imports: $imports?->resolver()));
+                $mistakes = array_values(array_filter(
+                    $checked instanceof InvalidSyntax ? $checked->diagnostics : [],
+                    static fn (Diagnostic $mistake): bool => ! ($imports?->mayBeWrongAbout($mistake->code) ?? false),
+                ));
 
-                return new AnalyzedFragment(
-                    $fragment,
-                    $analysis,
-                    [...$analysis->diagnostics, ...($checked instanceof InvalidSyntax ? $checked->diagnostics : [])],
-                );
+                return new AnalyzedFragment($fragment, $analysis, [...$analysis->diagnostics, ...$mistakes]);
             },
             $fragments,
         );

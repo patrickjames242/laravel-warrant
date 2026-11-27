@@ -2,6 +2,8 @@
 
 namespace Warrant\LanguageServer\Features;
 
+use Warrant\DSL\Fragments\FragmentExtractor;
+use Warrant\DSL\Imports\UnresolvedImportException;
 use Warrant\DSL\Parsing\DiagnosticCode;
 use Warrant\DSL\Parsing\DiagnosticSeverity;
 use Warrant\LanguageServer\Documents\Document;
@@ -42,7 +44,46 @@ final class Diagnostics
             }
         }
 
-        return [...$found, ...self::duplicateGlobalNames($workspace, $document)];
+        return [...$found, ...self::unresolvedImportCalls($workspace, $document), ...self::duplicateGlobalNames($workspace, $document)];
+    }
+
+    /**
+     * A diagnostic on each path a `warrant_import()` call in $document passes
+     * that names no rule file, looked for from the document. A path is not rule
+     * text, so no fragment holds it.
+     *
+     * @param Workspace $workspace What the server knows.
+     * @param Document $document An open document.
+     * @return list<array<string, mixed>> LSP `Diagnostic` objects.
+     */
+    private static function unresolvedImportCalls(Workspace $workspace, Document $document): array
+    {
+        $settings = $workspace->importSettings();
+
+        if ($settings === null || strtolower(pathinfo($document->path, PATHINFO_EXTENSION)) !== 'php' || ! str_contains($document->text, 'warrant_import')) {
+            return [];
+        }
+
+        $resolver = $settings->resolver();
+        $found = [];
+
+        foreach ((new FragmentExtractor)->importPaths($document->text) as $path) {
+            try {
+                $resolver->resolve($path->text, $document->path);
+            } catch (UnresolvedImportException $e) {
+                if (! $settings->mayBeWrongAbout($e->diagnosticCode)) {
+                    $found[] = [
+                        'range' => $document->rangeOf($path->fileOffsetOf(0), $path->fileOffsetOf(strlen($path->text), isEnd: true)),
+                        'severity' => DiagnosticSeverity::Error->value,
+                        'code' => $e->diagnosticCode->value,
+                        'source' => 'warrant',
+                        'message' => $e->getMessage(),
+                    ];
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**

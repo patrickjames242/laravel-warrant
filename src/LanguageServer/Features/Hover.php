@@ -3,6 +3,7 @@
 namespace Warrant\LanguageServer\Features;
 
 use UnitEnum;
+use Warrant\DSL\Imports\UnresolvedImportException;
 use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Positions\SlotKind;
 use Warrant\LanguageServer\Vocabulary\Declaration;
@@ -29,6 +30,15 @@ final class Hover
      */
     public static function at(Workspace $workspace, Document $document, array $position): ?array
     {
+        $import = ImportPathAt::at($workspace, $document, $position);
+
+        if ($import !== null) {
+            return [
+                'contents' => ['kind' => 'markdown', 'value' => self::importDetail($import, $workspace)],
+                'range' => $document->rangeOf($import->start, $import->end),
+            ];
+        }
+
         $located = Located::at($workspace, $document, $position);
         $span = $located?->span();
 
@@ -248,5 +258,26 @@ final class Hover
         return $schema !== null && in_array($name, $schema->requiredContextKeys, true)
             ? $title."\n\nRequired on every check."
             : $title;
+    }
+
+    /**
+     * The rule files an import path names, each relative to the project, or why
+     * it names none.
+     */
+    private static function importDetail(ImportPathAt $import, Workspace $workspace): string
+    {
+        try {
+            $files = $import->files();
+        } catch (UnresolvedImportException $e) {
+            return $e->getMessage();
+        }
+
+        $root = $workspace->root === null ? null : rtrim($workspace->root, '/').'/';
+        $shown = array_map(
+            static fn (string $file): string => '`'.($root !== null && str_starts_with($file, $root) ? substr($file, strlen($root)) : $file).'`',
+            $files,
+        );
+
+        return "**Imports**\n\n".implode("\n\n", $shown);
     }
 }

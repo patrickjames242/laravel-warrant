@@ -8,6 +8,7 @@ use ReflectionClass;
 use ReflectionClassConstant;
 use ReflectionMethod;
 use Throwable;
+use Warrant\DSL\Imports\ImportResolver;
 use Warrant\Schema\Abilities\AbilityDefinition;
 use Warrant\Schema\Abilities\IDeclaresAbility;
 use Warrant\Schema\Conditions\ConditionDefinition;
@@ -41,9 +42,10 @@ final class ApplicationSchemaReader
     public const BEGIN = '--- warrant-vocabulary ---';
 
     /**
-     * Boot the Laravel application at $root and write its schemas to standard
-     * output as JSON, after {@see BEGIN}. An application that cannot boot is
-     * written as `{"error": "..."}`.
+     * Boot the Laravel application at $root and write its schemas, and how its
+     * imports find their files, to standard output as JSON, after
+     * {@see BEGIN}. An application that cannot boot is written as
+     * `{"error": "..."}`.
      *
      * @param string $root Absolute path of the project.
      */
@@ -79,7 +81,11 @@ final class ApplicationSchemaReader
                 }
             }
 
-            $output = ['schemas' => $schemas, 'global' => $globals];
+            /* The application's own resolver knows every alias, those a package
+               adds in code included. */
+            $imports = $app->bound(ImportResolver::class) ? ImportSettings::of($app->make(ImportResolver::class))->toArray() : null;
+
+            $output = ['schemas' => $schemas, 'global' => $globals, 'imports' => $imports];
             $status = 0;
         } catch (Throwable $error) {
             $output = ['error' => $error->getMessage()];
@@ -107,8 +113,9 @@ final class ApplicationSchemaReader
      *
      * @param array<string, mixed> $data The decoded JSON's `schemas`.
      * @param list<mixed> $globals The decoded JSON's `global`.
+     * @param mixed $imports The decoded JSON's `imports`.
      */
-    public static function indexFrom(array $data, array $globals = []): VocabularyIndex
+    public static function indexFrom(array $data, array $globals = [], mixed $imports = null): VocabularyIndex
     {
         $schemas = [];
 
@@ -121,7 +128,7 @@ final class ApplicationSchemaReader
         return new VocabularyIndex($schemas, array_values(array_map(
             static fn (array $schema): IndexedSchema => self::indexedSchema(null, $schema),
             array_filter($globals, 'is_array'),
-        )));
+        )), ImportSettings::fromArray($imports));
     }
 
     /**

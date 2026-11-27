@@ -103,7 +103,185 @@ final class StaticSchemaScanner
             }
         }
 
-        return new VocabularyIndex($schemas, $globals);
+        return new VocabularyIndex($schemas, $globals, $this->importSettings());
+    }
+
+    /**
+     * How the project's imports find their files, as `config/warrant.php`
+     * writes it under `imports`: a path written as a string, or as a
+     * `base_path()` or `resource_path()` call, is read; one worked out any
+     * other way is not. With no base path read, null, and no import is checked.
+     * An alias whose path is not read leaves the aliases incomplete, and a
+     * directory importer other than the default leaves directories unread.
+     */
+    public function importSettings(): ?ImportSettings
+    {
+        $tokens = $this->configTokens();
+        $imports = $tokens === null ? null : self::arrayAfterKey($tokens, 'imports', 0);
+
+        if ($imports === null) {
+            return new ImportSettings($this->root);
+        }
+
+        $settings = self::arrayEntries($tokens, $imports);
+        $basePath = isset($settings['base_path']) ? $this->pathValue($settings['base_path']) : $this->root;
+
+        if ($basePath === null) {
+            return null;
+        }
+
+        $aliases = [];
+        $everyAliasKnown = true;
+        $aliasArray = ($settings['aliases'][0]->text ?? null) === '['
+            ? self::arrayEntries($tokens, self::indexOf($tokens, $settings['aliases'][0]))
+            : null;
+
+        foreach ($aliasArray ?? [] as $alias => $value) {
+            $path = is_string($alias) ? $this->pathValue($value) : null;
+            $path === null ? $everyAliasKnown = false : $aliases[$alias] = $path;
+        }
+
+        if (isset($settings['aliases']) && $aliasArray === null) {
+            $everyAliasKnown = false;
+        }
+
+        $importer = $settings['directory_importer'] ?? null;
+        $readsIndexes = $importer === null
+            || strtolower(substr((string) strrchr('\\'.($importer[0]->text ?? ''), '\\'), 1)) === 'indexfileimporter';
+
+        return new ImportSettings($basePath, $aliases, $everyAliasKnown, $readsIndexes);
+    }
+
+    /**
+     * The significant tokens of the project's `config/warrant.php`, or null when
+     * it has none.
+     *
+     * @return list<PhpToken>|null
+     */
+    private function configTokens(): ?array
+    {
+        $text = $this->textOf($this->root.'/config/warrant.php');
+
+        return $text === null ? null : array_values(array_filter(
+            PhpToken::tokenize($text),
+            static fn (PhpToken $token): bool => ! $token->isIgnorable(),
+        ));
+    }
+
+    /**
+     * The index of the `[` opening the array written as $key's value, at bracket
+     * depth $depth of the file, or null when there is none.
+     *
+     * @param list<PhpToken> $tokens
+     */
+    private static function arrayAfterKey(array $tokens, string $key, int $depth): ?int
+    {
+        $at = 0;
+
+        foreach ($tokens as $index => $token) {
+            if ($token->text === '[' || $token->text === '(') {
+                $at++;
+            } elseif ($token->text === ']' || $token->text === ')') {
+                $at--;
+            } elseif ($at === $depth + 1
+                && $token->is(T_CONSTANT_ENCAPSED_STRING)
+                && PhpSourceReader::unquote($token->text) === $key
+                && ($tokens[$index + 1]->text ?? null) === '=>'
+                && ($tokens[$index + 2]->text ?? null) === '['
+            ) {
+                return $index + 2;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The entries of the array literal opening at $open: each value's tokens, by
+     * its key when the key is a string, and by position otherwise.
+     *
+     * @param list<PhpToken> $tokens
+     * @return array<string|int, list<PhpToken>>
+     */
+    private static function arrayEntries(array $tokens, int $open): array
+    {
+        $entries = [];
+        $entry = [];
+        $depth = 0;
+
+        for ($i = $open + 1; $i < count($tokens); $i++) {
+            $text = $tokens[$i]->text;
+
+            if ($depth === 0 && ($text === ',' || $text === ']')) {
+                if ($entry !== []) {
+                    $arrow = array_search('=>', array_map(static fn (PhpToken $token): string => $token->text, $entry), true);
+                    $key = $arrow === 1 && $entry[0]->is(T_CONSTANT_ENCAPSED_STRING) ? PhpSourceReader::unquote($entry[0]->text) : null;
+                    $value = $arrow === false ? $entry : array_slice($entry, $arrow + 1);
+                    $key === null ? $entries[] = $value : $entries[$key] = $value;
+                }
+
+                if ($text === ']') {
+                    break;
+                }
+
+                $entry = [];
+
+                continue;
+            }
+
+            if ($text === '[' || $text === '(') {
+                $depth++;
+            } elseif ($text === ']' || $text === ')') {
+                $depth--;
+            }
+
+            $entry[] = $tokens[$i];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The index of $token among $tokens.
+     *
+     * @param list<PhpToken> $tokens
+     */
+    private static function indexOf(array $tokens, PhpToken $token): int
+    {
+        return (int) array_search($token, $tokens, true);
+    }
+
+    /**
+     * The path $value writes, when it writes one this can read: a string, or a
+     * `base_path()` or `resource_path()` call with a string or nothing. Null for
+     * anything else.
+     *
+     * @param list<PhpToken> $value
+     */
+    private function pathValue(array $value): ?string
+    {
+        if (count($value) === 1 && $value[0]->is(T_CONSTANT_ENCAPSED_STRING)) {
+            return PhpSourceReader::unquote($value[0]->text);
+        }
+
+        $function = strtolower(ltrim($value[0]->text ?? '', '\\'));
+        $under = match ($function) {
+            'base_path' => $this->root,
+            'resource_path' => $this->root.'/resources',
+            default => null,
+        };
+
+        if ($under === null || ($value[1]->text ?? null) !== '(' || ($value[count($value) - 1]->text ?? null) !== ')') {
+            return null;
+        }
+
+        $arguments = array_slice($value, 2, -1);
+
+        return match (true) {
+            $arguments === [] => $under,
+            count($arguments) === 1 && $arguments[0]->is(T_CONSTANT_ENCAPSED_STRING) => $under.'/'.ltrim(PhpSourceReader::unquote($arguments[0]->text), '/'),
+            default => null,
+        };
     }
 
     /**

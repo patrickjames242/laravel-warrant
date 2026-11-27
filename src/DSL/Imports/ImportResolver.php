@@ -65,6 +65,32 @@ final class ImportResolver
     }
 
     /**
+     * What a path starting with `/` is relative to.
+     */
+    public function basePath(): string
+    {
+        return $this->basePath;
+    }
+
+    /**
+     * Each alias, and the file or directory it stands for.
+     *
+     * @return array<string, string>
+     */
+    public function aliases(): array
+    {
+        return $this->aliases;
+    }
+
+    /**
+     * What an import of a directory brings in.
+     */
+    public function directoryImporter(): IDirectoryImporter
+    {
+        return $this->directoryImporter;
+    }
+
+    /**
      * What every imported file passes through, in order.
      *
      * @return list<IImportMiddleware>

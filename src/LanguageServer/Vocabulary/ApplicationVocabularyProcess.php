@@ -133,7 +133,11 @@ final class ApplicationVocabularyProcess
             return null;
         }
 
-        return ApplicationSchemaReader::indexFrom($data['schemas'], is_array($data['global'] ?? null) ? array_values($data['global']) : []);
+        return ApplicationSchemaReader::indexFrom(
+            $data['schemas'],
+            is_array($data['global'] ?? null) ? array_values($data['global']) : [],
+            $data['imports'] ?? null,
+        );
     }
 
     /**

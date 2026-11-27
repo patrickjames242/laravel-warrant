@@ -333,7 +333,7 @@ final class Server
                 'documentSymbolProvider' => true,
                 'inlayHintProvider' => true,
                 'semanticTokensProvider' => ['legend' => SemanticTokens::legend(), 'full' => true],
-                'completionProvider' => ['triggerCharacters' => [' ', '(', '@', '.', ',']],
+                'completionProvider' => ['triggerCharacters' => [' ', '(', '@', '.', ',', '/']],
                 'codeActionProvider' => ['codeActionKinds' => ['quickfix', Formatting::KIND]],
                 /* Registered later for `.warrant` files only when the editor can
                    take that, so it is never offered as a PHP formatter. */
