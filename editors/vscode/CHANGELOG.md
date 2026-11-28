@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - Highlight `@import` in rule text, and a path written after it without quotes.
   The language server checks import paths, shows the files a path names on

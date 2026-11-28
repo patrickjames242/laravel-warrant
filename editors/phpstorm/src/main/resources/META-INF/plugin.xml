@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.patrickhanna.warrant</id>
     <name>Warrant for Laravel</name>
-    <version>0.14.0</version>
+    <version>0.15.0</version>
     <vendor email="patrick@platoalpha.com">Patrick Hanna</vendor>
 
     <description><![CDATA[
@@ -25,6 +25,11 @@
 
     <change-notes><![CDATA[
         <ul>
+            <li><b>0.15.0</b> &mdash; Colour <code>@import</code> as a keyword, and the path
+                written after it without quotes as a string, read whole to the end of its line,
+                a <code>}</code> or a <code>#</code>. Through the language server, import paths in
+                rule text and in <code>warrant_import()</code> calls are checked, show the files they
+                name on hover, go to those files, and complete.</li>
             <li><b>0.14.0</b> &mdash; Colour schema constants, bare or written as
                 <code>&lt;schema&gt;.&lt;name&gt;</code>. Go from a constant in rule text to its
                 <code>#[Constant]</code> declaration, and find its uses in rule text from that
