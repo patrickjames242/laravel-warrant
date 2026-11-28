@@ -97,7 +97,7 @@ it('offers what belongs at the cursor, from the schema in scope', function () {
         ->and(completionLabels('for documents { if a(@context |) they can view }'))->toBe(['org'])
         ->and(completionLabels('for documents { if check(| for folders(1, 2)) they can view }'))->toContain('is_shared')
         ->and(completionLabels('for documents { if a | }'))->toBe(['and', 'or', 'they'])
-        ->and(completionLabels('|'))->toBe(['if', 'they', 'can they', 'when', '@include', 'for']);
+        ->and(completionLabels('|'))->toBe(['@import', 'if', 'they', 'can they', 'when', '@include', 'for']);
 });
 
 it('offers no check( inside a check(...) predicate, at any depth', function () {
@@ -346,6 +346,44 @@ function completionInserts(string $source, bool $snippets = true): array
 
     return $inserts;
 }
+
+it('offers @import where an import may stand, and nowhere else', function (string $source, bool $offered) {
+    $inserts = completionInserts($source);
+
+    expect(isset($inserts['@import']))->toBe($offered)
+        ->and($offered ? $inserts['@import'] : '@import ')->toBe('@import ');
+})->with([
+    'at the top of a file' => ["|\n\nfor documents { they can view }", true],
+    'partly typed' => ["@im|\n\nfor documents { they can view }", true],
+    'after another import' => ["@import ./roles\n|\n\nfor documents { they can view }", true],
+    'after a quoted import' => ["@import './roles'\n|\n\nfor documents { they can view }", true],
+    'in a when body above the blocks' => ["when is_owner {\n    |\n}\n\nfor documents { they can view }", true],
+    'inside a for block' => ["for documents {\n    |\n}", false],
+    'after a for block' => ["for documents { they can view }\n|", false],
+    'after a rule' => ["if is_owner they can view\n|", false],
+    'in an ability block' => ["for documents {\n    can they view {\n        |\n    }\n}", false],
+]);
+
+it('offers the next entry after an import line', function () {
+    $inserts = completionInserts("@import ./roles\n|");
+
+    expect($inserts)->toHaveKeys(['@import', 'when', 'for']);
+});
+
+it('completes a condition above the for blocks for the schemas they name, while the when is still being typed', function (string $source) {
+    expect(completionInserts($source))->toHaveKey('is_owner');
+})->with([
+    'nothing typed' => ["when |\n\nfor documents { they can view }"],
+    'part of a name' => ["when is_ow|\n\nfor documents { they can view }"],
+    'in a prelude block' => ["when is_owner {\n    @import ./x\n}\nwhen |\n\nfor documents { they can view }"],
+]);
+
+it('completes a condition above the for blocks from every schema they name', function () {
+    $inserts = completionInserts("when |\n\nfor documents { they can view }\nfor folders { they can view }");
+
+    expect($inserts)->toHaveKey('is_owner')
+        ->and($inserts)->toHaveKey('is_shared');
+});
 
 it('opens the parentheses of a condition that takes arguments, with the cursor inside', function () {
     $inserts = completionInserts("for documents {\nif |\n}");

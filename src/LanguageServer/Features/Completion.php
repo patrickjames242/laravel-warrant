@@ -123,15 +123,23 @@ final class Completion
 
         $scope = $located->context->scope;
         $scopeSchemaKey = $scope->schemaKey ?? $located->fragment->fragment->schemaKey;
-        $completion = new self(
-            $workspace,
-            $scopeSchemaKey,
-            array_keys($scope->frames),
-            $located->writtenIn($workspace->vocabulary(), $scopeSchemaKey),
-            $located->fragment->fragment->answers === SyntaxProducerKind::DerivedCondition,
-        );
-        $completion->before = array_values(array_filter($significant, static fn (Token $token): bool => $token->endOffset() <= $prefixStart));
-        $completion->after = array_values(array_filter($significant, static fn (Token $token): bool => $token->offset >= $offset));
+        $items = [];
+
+        foreach ($scopeSchemaKey === null ? self::schemasTheTextNames($located) : [$scopeSchemaKey] as $schemaKey) {
+            $completion = new self(
+                $workspace,
+                $schemaKey,
+                array_keys($scope->frames),
+                $located->writtenIn($workspace->vocabulary(), $schemaKey),
+                $located->fragment->fragment->answers === SyntaxProducerKind::DerivedCondition,
+            );
+            $completion->before = array_values(array_filter($significant, static fn (Token $token): bool => $token->endOffset() <= $prefixStart));
+            $completion->after = array_values(array_filter($significant, static fn (Token $token): bool => $token->offset >= $offset));
+
+            foreach ($completion->items() as $item) {
+                $items[$item[0]] ??= $item;
+            }
+        }
 
         $range = $document->rangeOf(
             $located->fragment->fragment->fileOffsetOf($prefixStart),
@@ -150,8 +158,44 @@ final class Completion
                     ...($isSnippet && $snippets ? ['insertTextFormat' => self::SNIPPET] : []),
                 ];
             },
-            $completion->items(),
+            array_values($items),
         );
+    }
+
+    /**
+     * The schemas text with no schema at the cursor is completed for: each one
+     * the text's `for` blocks name, as a `when` above them, in the text's
+     * prelude, guards what its imports bring in for each of them. With none
+     * named, null, which completes what needs no schema.
+     *
+     * They are read from the tokens: a `for <schema>` outside every brace and
+     * parenthesis. Text being typed above a block may not parse into one yet,
+     * and an unfinished `when` reads the block after it as its own body.
+     *
+     * @return list<string|null>
+     */
+    private static function schemasTheTextNames(Located $located): array
+    {
+        $tokens = array_values(array_filter(
+            $located->fragment->analysis->tokens,
+            static fn (Token $token): bool => $token->type !== TokenType::COMMENT,
+        ));
+        $named = [];
+        $depth = 0;
+
+        foreach ($tokens as $index => $token) {
+            $depth += match ($token->type) {
+                TokenType::LBRACE, TokenType::LPAREN => 1,
+                TokenType::RBRACE, TokenType::RPAREN => -1,
+                default => 0,
+            };
+
+            if ($depth === 0 && $token->type === TokenType::FOR && ($tokens[$index + 1] ?? null)?->type === TokenType::IDENTIFIER) {
+                $named[$tokens[$index + 1]->lexeme] = $tokens[$index + 1]->lexeme;
+            }
+        }
+
+        return $named === [] ? [null] : array_values($named);
     }
 
     /**
@@ -168,6 +212,10 @@ final class Completion
         return match (true) {
             $p1 === TokenType::CONTEXT_REF => $this->contextKeys($this->scopeSchemaKey),
             $p1 === TokenType::INCLUDE_REF => $this->templates(),
+            $p1 === TokenType::IMPORT_REF => [],
+            $p1 === TokenType::IMPORT_PATH,
+            $p2 === TokenType::IMPORT_REF && in_array($p1, [TokenType::STRING, TokenType::NAMED_BINDING], true)
+                => $this->entryStart(topLevel: $this->depth(TokenType::LBRACE, TokenType::RBRACE) === 0),
             $p1 === TokenType::COLUMN_REF => $this->frames(),
             $p1 === TokenType::DOT && $p2 === TokenType::IDENTIFIER && $this->prefixStandsForConstant()
                 => $this->constantsDeclaredBy($this->before[count($this->before) - 2]->lexeme),
@@ -464,7 +512,7 @@ final class Completion
     }
 
     /**
-     * What may start a rule entry.
+     * What may start a rule entry, and an `@import` where one may stand.
      *
      * @param bool $topLevel Whether the cursor is outside every block, where a
      *   `for` header may start one.
@@ -473,6 +521,7 @@ final class Completion
     private function entryStart(bool $topLevel): array
     {
         return [
+            ...($this->importMayStandHere() ? [['@import', self::KIND_KEYWORD, 'the rules of a rule file', '@import ']] : []),
             ['if', self::KIND_KEYWORD, 'a conditional rule', 'if '],
             ['they', self::KIND_KEYWORD, 'an unconditional rule', 'they '],
             ['can they', self::KIND_KEYWORD, 'an ability block', 'can they '],
@@ -480,6 +529,57 @@ final class Completion
             ['@include', self::KIND_KEYWORD, 'a rule template', '@include '],
             ...($topLevel ? [['for', self::KIND_KEYWORD, 'a block of rules for a schema', 'for ']] : []),
         ];
+    }
+
+    /**
+     * Whether an `@import` may stand at the cursor: in the text's prelude,
+     * before every rule and `for` block, at the top or in a `when` or
+     * `otherwise` body there. Read from the tokens before the cursor, since a
+     * prelude being typed may not parse as one yet: none of them may start a
+     * rule or a `for` block, and every brace the cursor is inside must open a
+     * `when` or `otherwise` body.
+     */
+    private function importMayStandHere(): bool
+    {
+        $opened = [];
+        $header = null;
+        $parentheses = 0;
+
+        foreach ($this->before as $token) {
+            if ($token->type === TokenType::LPAREN || $token->type === TokenType::RPAREN) {
+                $parentheses += $token->type === TokenType::LPAREN ? 1 : -1;
+
+                continue;
+            }
+
+            if ($parentheses > 0) {
+                continue;
+            }
+
+            match ($token->type) {
+                TokenType::FOR, TokenType::IF, TokenType::THEY, TokenType::INCLUDE_REF => $header = TokenType::FOR,
+                TokenType::WHEN, TokenType::OTHERWISE => $header = $token->type,
+                TokenType::LBRACE => $opened[] = $header,
+                TokenType::RBRACE => array_pop($opened),
+                default => null,
+            };
+
+            if ($header === TokenType::FOR) {
+                return false;
+            }
+
+            if ($token->type === TokenType::LBRACE || $token->type === TokenType::RBRACE) {
+                $header = null;
+            }
+        }
+
+        foreach ($opened as $body) {
+            if ($body !== TokenType::WHEN && $body !== TokenType::OTHERWISE) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

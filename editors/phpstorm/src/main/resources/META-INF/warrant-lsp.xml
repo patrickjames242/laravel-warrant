@@ -52,6 +52,12 @@
         <gotoDeclarationHandler
             implementation="com.warrant.phpstorm.lsp.WarrantNameStringGotoUsagesHandler"/>
 
+        <!-- Cmd/Ctrl-click on an import path, after @import or in a
+             warrant_import() call, goes to the rule files it names, as the
+             server resolves the path. -->
+        <gotoDeclarationHandler
+            implementation="com.warrant.phpstorm.lsp.WarrantImportPathGotoHandler"/>
+
         <!-- Shows a condition or template method, or an ability constant, as
              used while rule text names it, since Warrant calls it by
              reflection and no PHP does. -->
