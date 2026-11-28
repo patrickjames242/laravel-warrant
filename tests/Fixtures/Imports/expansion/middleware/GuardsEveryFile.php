@@ -9,12 +9,12 @@ use Warrant\DSL\Imports\ImportedFile;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 
 /**
- * Guards the rules of every imported file with `is_teacher`.
+ * Guards the rules of every imported file with `is_member`.
  */
 final class GuardsEveryFile implements IImportMiddleware
 {
     public function handle(ImportedFile $file): WarrantSyntax
     {
-        return $file->wrappedInWhen('is_teacher');
+        return $file->wrappedInWhen('is_member');
     }
 }

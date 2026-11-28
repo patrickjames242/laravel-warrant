@@ -10,7 +10,7 @@ use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
-use Warrant\DSL\Resolution\ISchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Types\Interfaces\ISchema;
 
 /**
@@ -31,7 +31,7 @@ trait ExpandsExpressions
         IBooleanExpressionNode $node,
         ISchema $schema,
         string $schemaKey,
-        ISchemaId $writtenIn,
+        NameSearch $writtenIn,
         ExpansionTrail $trail,
     ): IBooleanExpressionNode {
         if ($node instanceof AndNode || $node instanceof OrNode) {

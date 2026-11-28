@@ -370,19 +370,32 @@ it('offers the next entry after an import line', function () {
     expect($inserts)->toHaveKeys(['@import', 'when', 'for']);
 });
 
-it('completes a condition above the for blocks for the schemas they name, while the when is still being typed', function (string $source) {
-    expect(completionInserts($source))->toHaveKey('is_owner');
+it('completes only the global schemas\' conditions in a when above the for blocks, while it is still being typed', function (string $source) {
+    $inserts = completionInserts($source);
+
+    expect($inserts)->toHaveKeys(['in_current_tenant', 'is_staff', 'is_tenant_staff'])
+        ->and($inserts)->not->toHaveKey('is_owner')
+        ->and($inserts)->not->toHaveKey('is_shared');
 })->with([
-    'nothing typed' => ["when |\n\nfor documents { they can view }"],
-    'part of a name' => ["when is_ow|\n\nfor documents { they can view }"],
-    'in a prelude block' => ["when is_owner {\n    @import ./x\n}\nwhen |\n\nfor documents { they can view }"],
+    'nothing typed' => ["when |\n\nfor documents { they can view }\nfor folders { they can view }"],
+    'part of a name' => ["when is_|\n\nfor documents { they can view }"],
+    'in a prelude block' => ["when is_staff {\n    @import ./x\n}\nwhen |\n\nfor documents { they can view }"],
 ]);
 
-it('completes a condition above the for blocks from every schema they name', function () {
-    $inserts = completionInserts("when |\n\nfor documents { they can view }\nfor folders { they can view }");
+it('describes a global schema\'s condition named in a when around imports, and finds none of a keyed schema\'s there', function () {
+    [$text, $position] = positionOfBar("when is_st|aff {\n    @import ./x\n}\n\nfor documents { they can view }");
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
 
-    expect($inserts)->toHaveKey('is_owner')
-        ->and($inserts)->toHaveKey('is_shared');
+    expect(Hover::at($workspace, $document, $position)['contents']['value'] ?? '')->toContain('is_staff');
+
+    [$text, $position] = positionOfBar("when is_ow|ner {\n    @import ./x\n}\n\nfor documents { they can view }");
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
+
+    expect(Hover::at($workspace, $document, $position)['contents']['value'] ?? '')->not->toContain('Whether the user wrote the document');
+});
+
+it('completes the schema\'s own conditions in a when inside a for block', function () {
+    expect(completionInserts("for documents {\n    when | { they can view }\n}"))->toHaveKey('is_owner');
 });
 
 it('opens the parentheses of a condition that takes arguments, with the cursor inside', function () {

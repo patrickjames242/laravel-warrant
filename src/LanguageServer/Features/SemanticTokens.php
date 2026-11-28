@@ -96,7 +96,7 @@ final class SemanticTokens
     private static function namesIn(AnalyzedFragment $fragment): array
     {
         $found = [];
-        $pending = $fragment->analysis->syntax->children;
+        $pending = [...$fragment->analysis->syntax->prelude, ...$fragment->analysis->syntax->children];
 
         while ($pending !== []) {
             $node = array_pop($pending);

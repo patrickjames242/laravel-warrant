@@ -8,8 +8,8 @@ use Warrant\Schema\Types\Interfaces\ISchema;
  * One schema: a keyed one, listed under its key in `schemas`, or a global one,
  * named by its class, since a global has no key.
  *
- * It names the schema a piece of rule text was written in, and the schema that
- * declares the construct a name resolved to.
+ * It names the schema that declares the construct a name resolved to. Where a
+ * name is looked up from is a {@see NameSearch}.
  */
 interface ISchemaId
 {

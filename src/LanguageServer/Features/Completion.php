@@ -5,8 +5,7 @@ namespace Warrant\LanguageServer\Features;
 use Warrant\DSL\Lexing\Token;
 use Warrant\DSL\Lexing\TokenType;
 use Warrant\DSL\Parsing\SyntaxProducerKind;
-use Warrant\DSL\Resolution\ISchemaId;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Vocabulary\Declaration;
 use Warrant\LanguageServer\Vocabulary\IndexedSchema;
@@ -55,9 +54,8 @@ final class Completion
      * @param string|null $scopeSchemaKey The schema the text at the cursor is
      *   about, when known.
      * @param list<string> $frames The frame names a `@column` at the cursor may give.
-     * @param ISchemaId|null $writtenIn The schema the text at the cursor was
-     *   written in, which its conditions and templates are looked up from; null
-     *   when it is not known.
+     * @param NameSearch|null $writtenIn Where the conditions and templates the
+     *   text at the cursor names are looked up; null when that is not known.
      * @param bool $isCondition Whether the text at the cursor is a derived
      *   condition's answer, which is one condition.
      */
@@ -65,7 +63,7 @@ final class Completion
         private readonly Workspace $workspace,
         private readonly ?string $scopeSchemaKey,
         private readonly array $frames,
-        private readonly ?ISchemaId $writtenIn,
+        private readonly ?NameSearch $writtenIn,
         private readonly bool $isCondition,
     ) {
     }
@@ -123,23 +121,21 @@ final class Completion
 
         $scope = $located->context->scope;
         $scopeSchemaKey = $scope->schemaKey ?? $located->fragment->fragment->schemaKey;
-        $items = [];
+        $before = array_values(array_filter($significant, static fn (Token $token): bool => $token->endOffset() <= $prefixStart));
 
-        foreach ($scopeSchemaKey === null ? self::schemasTheTextNames($located) : [$scopeSchemaKey] as $schemaKey) {
-            $completion = new self(
-                $workspace,
-                $schemaKey,
-                array_keys($scope->frames),
-                $located->writtenIn($workspace->vocabulary(), $schemaKey),
-                $located->fragment->fragment->answers === SyntaxProducerKind::DerivedCondition,
-            );
-            $completion->before = array_values(array_filter($significant, static fn (Token $token): bool => $token->endOffset() <= $prefixStart));
-            $completion->after = array_values(array_filter($significant, static fn (Token $token): bool => $token->offset >= $offset));
-
-            foreach ($completion->items() as $item) {
-                $items[$item[0]] ??= $item;
-            }
-        }
+        /* Above the text's rules and blocks, a `when` is around imports, and
+           names the global schemas' conditions only. */
+        $completion = new self(
+            $workspace,
+            $scopeSchemaKey,
+            array_keys($scope->frames),
+            $scopeSchemaKey === null && self::importMayStandAfter($before)
+                ? NameSearch::inGlobalSchemas()
+                : $located->writtenIn($workspace->vocabulary(), $scopeSchemaKey),
+            $located->fragment->fragment->answers === SyntaxProducerKind::DerivedCondition,
+        );
+        $completion->before = $before;
+        $completion->after = array_values(array_filter($significant, static fn (Token $token): bool => $token->offset >= $offset));
 
         $range = $document->rangeOf(
             $located->fragment->fragment->fileOffsetOf($prefixStart),
@@ -158,44 +154,8 @@ final class Completion
                     ...($isSnippet && $snippets ? ['insertTextFormat' => self::SNIPPET] : []),
                 ];
             },
-            array_values($items),
+            $completion->items(),
         );
-    }
-
-    /**
-     * The schemas text with no schema at the cursor is completed for: each one
-     * the text's `for` blocks name, as a `when` above them, in the text's
-     * prelude, guards what its imports bring in for each of them. With none
-     * named, null, which completes what needs no schema.
-     *
-     * They are read from the tokens: a `for <schema>` outside every brace and
-     * parenthesis. Text being typed above a block may not parse into one yet,
-     * and an unfinished `when` reads the block after it as its own body.
-     *
-     * @return list<string|null>
-     */
-    private static function schemasTheTextNames(Located $located): array
-    {
-        $tokens = array_values(array_filter(
-            $located->fragment->analysis->tokens,
-            static fn (Token $token): bool => $token->type !== TokenType::COMMENT,
-        ));
-        $named = [];
-        $depth = 0;
-
-        foreach ($tokens as $index => $token) {
-            $depth += match ($token->type) {
-                TokenType::LBRACE, TokenType::LPAREN => 1,
-                TokenType::RBRACE, TokenType::RPAREN => -1,
-                default => 0,
-            };
-
-            if ($depth === 0 && $token->type === TokenType::FOR && ($tokens[$index + 1] ?? null)?->type === TokenType::IDENTIFIER) {
-                $named[$tokens[$index + 1]->lexeme] = $tokens[$index + 1]->lexeme;
-            }
-        }
-
-        return $named === [] ? [null] : array_values($named);
     }
 
     /**
@@ -541,11 +501,22 @@ final class Completion
      */
     private function importMayStandHere(): bool
     {
+        return self::importMayStandAfter($this->before);
+    }
+
+    /**
+     * Whether an `@import` may stand after $before, the significant tokens
+     * before the cursor, as {@see importMayStandHere()} says.
+     *
+     * @param list<Token> $before
+     */
+    private static function importMayStandAfter(array $before): bool
+    {
         $opened = [];
         $header = null;
         $parentheses = 0;
 
-        foreach ($this->before as $token) {
+        foreach ($before as $token) {
             if ($token->type === TokenType::LPAREN || $token->type === TokenType::RPAREN) {
                 $parentheses += $token->type === TokenType::LPAREN ? 1 : -1;
 
@@ -596,7 +567,7 @@ final class Completion
         $checked = $open !== null && ($this->before[$open - 1]->type ?? null) === TokenType::CHECK ? $this->namedSchema() : null;
 
         return [
-            ...$this->conditions($checked === null ? $this->writtenIn : new KeyedSchemaId($checked)),
+            ...$this->conditions($checked === null ? $this->writtenIn : NameSearch::inSchema($checked)),
             ['can(', self::KIND_KEYWORD, 'whether the user holds an ability'],
             ...($this->insideCheck() ? [] : [['check(', self::KIND_KEYWORD, 'a condition of another schema']]),
             ['not', self::KIND_KEYWORD, 'the opposite', 'not '],
@@ -813,10 +784,10 @@ final class Completion
      * it is looked up in, each name once, as the first schema declaring it has
      * it.
      *
-     * @param ISchemaId|null $writtenIn Where the name is written.
+     * @param NameSearch|null $writtenIn Where the name is written.
      * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
      */
-    private function conditions(?ISchemaId $writtenIn): array
+    private function conditions(?NameSearch $writtenIn): array
     {
         $items = [];
 
@@ -861,10 +832,10 @@ final class Completion
     /**
      * The schemas a name written in $writtenIn is looked up in, in order.
      *
-     * @param ISchemaId|null $writtenIn Where the name is written.
+     * @param NameSearch|null $writtenIn Where the name is written.
      * @return list<IndexedSchema>
      */
-    private function searched(?ISchemaId $writtenIn): array
+    private function searched(?NameSearch $writtenIn): array
     {
         $catalog = $this->workspace->catalog();
 

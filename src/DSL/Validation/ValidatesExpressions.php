@@ -22,8 +22,7 @@ use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
-use Warrant\DSL\Resolution\ISchemaId;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Vocabulary;
 
 /**
@@ -100,8 +99,8 @@ trait ValidatesExpressions
      *   {@see assertColumnRefsInScope}. Every qualifier in it is null — nothing is
      *   selected until a compile, and only the names matter here. Null when the
      *   frames are not known.
-     * @param ISchemaId|null $writtenIn The schema the text was written in, which
-     *   its names are resolved from; null when no schema is known.
+     * @param NameSearch|null $writtenIn Where the text's names are looked up;
+     *   null when no schema is known.
      * @param CrossSchemaConditionNode|null $predicateOf The `check(...)` whose
      *   predicate this is, or null for a rule's own expression.
      */
@@ -109,7 +108,7 @@ trait ValidatesExpressions
         IBooleanExpressionNode $node,
         ?Vocabulary $vocabulary,
         ?AliasScope $scope,
-        ?ISchemaId $writtenIn,
+        ?NameSearch $writtenIn,
         ?CrossSchemaConditionNode $predicateOf = null,
     ): void {
         match (true) {
@@ -198,7 +197,7 @@ trait ValidatesExpressions
         CrossSchemaCanNode $node,
         ?Vocabulary $vocabulary,
         ?AliasScope $scope,
-        ?ISchemaId $writtenIn,
+        ?NameSearch $writtenIn,
     ): void {
         $this->assertConstantsResolve([...$node->handle?->rowSelector() ?? [], ...self::withValues($node->contextMap)], $writtenIn);
 
@@ -255,7 +254,7 @@ trait ValidatesExpressions
         CrossSchemaConditionNode $node,
         ?Vocabulary $vocabulary,
         ?AliasScope $scope,
-        ?ISchemaId $writtenIn,
+        ?NameSearch $writtenIn,
     ): void {
         /* The handle's arguments are written in the enclosing rule, so their
            constants are looked up from where the rule is written, not from the
@@ -298,7 +297,7 @@ trait ValidatesExpressions
             },
             /* The `for` names the schema the predicate's names are written for,
                whatever text the check sits in. */
-            $target === null ? null : new KeyedSchemaId($schemaKey),
+            $target === null ? null : NameSearch::inSchema($schemaKey),
             $node,
         );
     }
@@ -671,7 +670,7 @@ trait ValidatesExpressions
      */
     private function assertConditionValid(
         ConditionNode $node,
-        ?ISchemaId $writtenIn,
+        ?NameSearch $writtenIn,
         ?AliasScope $scope,
         ?CrossSchemaConditionNode $predicateOf,
     ): void {
@@ -693,7 +692,7 @@ trait ValidatesExpressions
      * was written in or a global, and $node gives it at least the arguments it
      * requires.
      */
-    private function assertConditionDeclared(ConditionNode $node, ISchemaId $writtenIn): void
+    private function assertConditionDeclared(ConditionNode $node, NameSearch $writtenIn): void
     {
         $definition = $this->constructs()->condition($node->conditionKey->name, $writtenIn)?->definition;
 

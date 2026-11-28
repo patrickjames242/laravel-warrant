@@ -9,12 +9,12 @@ use Warrant\DSL\Imports\ImportedFile;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 
 /**
- * Guards the rules of every `.admin.warrant` file with `is_advisor`.
+ * Guards the rules of every `.admin.warrant` file with `is_admin`.
  */
 final class GuardsAdminFiles implements IImportMiddleware
 {
     public function handle(ImportedFile $file): WarrantSyntax
     {
-        return str_ends_with($file->path, '.admin.warrant') ? $file->wrappedInWhen('is_advisor') : $file->syntax;
+        return str_ends_with($file->path, '.admin.warrant') ? $file->wrappedInWhen('is_admin') : $file->syntax;
     }
 }

@@ -12,6 +12,7 @@ use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\DSL\Parsing\SyntaxProducerKind;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Types\Interfaces\ISchema;
 
 /**
@@ -50,7 +51,10 @@ trait ExpandsWhenBlocks
         ExpansionTrail $trail,
     ): array {
         $implied = SyntaxLocation::builtIn($block->location->source);
-        $writtenIn = $this->catalog->constructs()->writtenIn($block->condition->location->source->producer(), $schemaKey);
+
+        $writtenIn = $block->isAroundImports()
+            ? NameSearch::inGlobalSchemas()
+            : $this->catalog->constructs()->writtenIn($block->condition->location->source->producer(), $schemaKey);
         $condition = $this->expandExpression($block->condition, $schema, $schemaKey, $writtenIn, $trail);
 
         $rules = self::guarded(

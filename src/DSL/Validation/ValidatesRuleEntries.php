@@ -16,7 +16,7 @@ use Warrant\DSL\Parsing\ASTNodes\NameNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
-use Warrant\DSL\Resolution\ISchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Vocabulary;
 
 /**
@@ -291,10 +291,10 @@ trait ValidatesRuleEntries
      * check rather than read from it. Whether a binding's value is a message is
      * the binding checks' to say.
      *
-     * @param ISchemaId|null $writtenIn Where a constant naming a message is
+     * @param NameSearch|null $writtenIn Where a constant naming a message is
      *   looked up from; null when that is not known.
      */
-    private function assertMessagesAreMessages(RuleNode $rule, ?ISchemaId $writtenIn): void
+    private function assertMessagesAreMessages(RuleNode $rule, ?NameSearch $writtenIn): void
     {
         foreach ($rule->canClauses as $clause) {
             if ($clause->message !== null) {

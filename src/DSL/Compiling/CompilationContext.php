@@ -14,7 +14,7 @@ use Warrant\DSL\Compiling\Units\GateUnit;
 use Warrant\DSL\Compiling\Units\ICompilationUnit;
 use Warrant\DSL\Parsing\ASTNodes\ExpandedSyntax;
 use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
-use Warrant\DSL\Resolution\ISchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Conditions\UserRow;
 use Warrant\WarrantGate;
 
@@ -110,10 +110,10 @@ final readonly class CompilationContext
      *   {@see RuleSetCompiler::compile()} settles on the way in; the compiler's own
      *   cross-schema descent passes the derived scope, since only it knows the
      *   frame it is building.
-     * @param ISchemaId|null $writtenIn The schema the text being compiled was
-     *   written in, which its names are resolved from. Null means "not decided
-     *   yet": the compiler settles it from the text's producer where a rule's
-     *   condition starts, and a `check(...)` sets it to the schema it names.
+     * @param NameSearch|null $writtenIn Where the names of the text being
+     *   compiled are looked up. Null means "not decided yet": the compiler
+     *   settles it from the text's producer where a rule's condition starts,
+     *   and a `check(...)` sets it to the schema it names.
      */
     public function __construct(
         public ICompilationUnit $unit,
@@ -125,7 +125,7 @@ final readonly class CompilationContext
         public bool $negate = false,
         ?CallStack $callStack = null,
         public ?AliasScope $aliases = null,
-        public ?ISchemaId $writtenIn = null,
+        public ?NameSearch $writtenIn = null,
     ) {
         $this->callStack = $callStack ?? CallStack::root();
     }
@@ -208,7 +208,7 @@ final readonly class CompilationContext
      * Resolve the names below here from $writtenIn, the schema their text was
      * written in.
      */
-    public function withWrittenIn(ISchemaId $writtenIn): self
+    public function withWrittenIn(NameSearch $writtenIn): self
     {
         return $this->with(writtenIn: $writtenIn);
     }
@@ -247,7 +247,7 @@ final readonly class CompilationContext
         ?bool $negate = null,
         ?CallStack $callStack = null,
         ?AliasScope $aliases = null,
-        ?ISchemaId $writtenIn = null,
+        ?NameSearch $writtenIn = null,
     ): self {
         return new self(
             unit: $unit ?? $this->unit,

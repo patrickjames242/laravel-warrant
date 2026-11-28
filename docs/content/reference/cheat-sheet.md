@@ -130,8 +130,8 @@ A rule file, imports first:
 @import /resources/rules/shared/tenancy
 @import @shared/billing
 
-when is_admin {
-    @import ./documents.admin
+when in_current_tenant {      # a global schema's conditions only
+    @import ./documents.tenant
 }
 
 for documents {

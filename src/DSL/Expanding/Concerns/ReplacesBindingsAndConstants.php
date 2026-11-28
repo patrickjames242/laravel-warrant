@@ -25,8 +25,7 @@ use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
-use Warrant\DSL\Resolution\ISchemaId;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\DSL\Validation\AbilityMistakes;
 use Warrant\DSL\Validation\LanguageRuleMessages;
 
@@ -56,12 +55,12 @@ trait ReplacesBindingsAndConstants
      * @param T $node
      * @param string $schemaKey The schema the rules $node is in are for, or, in
      *   a `check(...)` predicate, the schema the check names.
-     * @param ISchemaId|null $writtenIn Where a bare constant in $node is looked
+     * @param NameSearch|null $writtenIn Where a bare constant in $node is looked
      *   up from, when every one is looked up from the same place, as in a
      *   predicate. Null to look each one up from the text it was written in.
      * @return T
      */
-    private function withBindingsAndConstantsReplaced(INode $node, string $schemaKey, ?ISchemaId $writtenIn = null): INode
+    private function withBindingsAndConstantsReplaced(INode $node, string $schemaKey, ?NameSearch $writtenIn = null): INode
     {
         if ($node instanceof BindingNode) {
             $value = $node->value();
@@ -159,7 +158,7 @@ trait ReplacesBindingsAndConstants
 
         return $targetKey === null
             ? $this->withBindingsAndConstantsReplaced($check->predicate, $schemaKey)
-            : $this->withBindingsAndConstantsReplaced($check->predicate, $targetKey, new KeyedSchemaId($targetKey));
+            : $this->withBindingsAndConstantsReplaced($check->predicate, $targetKey, NameSearch::inSchema($targetKey));
     }
 
     /**
@@ -167,7 +166,7 @@ trait ReplacesBindingsAndConstants
      * by its value. A constant standing for anything but a string has no SQL to
      * give.
      */
-    private function sqlWithBindingOrConstantReplaced(INode $sql, string $schemaKey, ?ISchemaId $writtenIn): INode
+    private function sqlWithBindingOrConstantReplaced(INode $sql, string $schemaKey, ?NameSearch $writtenIn): INode
     {
         $replaced = $this->withBindingsAndConstantsReplaced($sql, $schemaKey, $writtenIn);
 
@@ -183,7 +182,7 @@ trait ReplacesBindingsAndConstants
      * schema's own; for a bare one, the first found from $writtenIn, or from
      * the text $ref was written in.
      */
-    private function constantValue(ConstantRef $ref, string $schemaKey, ?ISchemaId $writtenIn): mixed
+    private function constantValue(ConstantRef $ref, string $schemaKey, ?NameSearch $writtenIn): mixed
     {
         $lookup = $this->catalog->constructs();
 
@@ -213,7 +212,7 @@ trait ReplacesBindingsAndConstants
      * @param list<T> $nodes
      * @return list<T>
      */
-    private function eachWithBindingsAndConstantsReplaced(array $nodes, string $schemaKey, ?ISchemaId $writtenIn = null): array
+    private function eachWithBindingsAndConstantsReplaced(array $nodes, string $schemaKey, ?NameSearch $writtenIn = null): array
     {
         return array_map(fn (INode $node): INode => $this->withBindingsAndConstantsReplaced($node, $schemaKey, $writtenIn), $nodes);
     }

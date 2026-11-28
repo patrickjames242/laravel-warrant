@@ -19,7 +19,7 @@ use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
 use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Context\ContextPolicy;
 use Warrant\Schema\Types\Interfaces\IModelSchema;
 use Warrant\Schema\Types\Interfaces\IRowSchema;
@@ -115,7 +115,7 @@ trait CompilesCheckReferences
                 ),
             /* The `for` names the schema the predicate's names are written for,
                whatever text the check sits in. */
-            writtenIn: new KeyedSchemaId($bKey),
+            writtenIn: NameSearch::inSchema($bKey),
         );
 
         /* As in a can(...), a relation replaces the row matcher and its quantifier

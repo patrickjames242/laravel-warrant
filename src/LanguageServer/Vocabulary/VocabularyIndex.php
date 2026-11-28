@@ -6,8 +6,8 @@ use OutOfBoundsException;
 use Warrant\DSL\ISchemaCatalog;
 use Warrant\DSL\Resolution\ConstructLookup;
 use Warrant\DSL\Resolution\IFoundConstruct;
-use Warrant\DSL\Resolution\ISchemaId;
 use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Vocabulary;
 
 /**
@@ -82,9 +82,9 @@ final readonly class VocabularyIndex implements ISchemaCatalog
      *
      * @return list<IndexedSchema>
      */
-    public function searchedFrom(ISchemaId $writtenIn): array
+    public function searchedFrom(NameSearch $writtenIn): array
     {
-        $own = $writtenIn instanceof KeyedSchemaId ? $this->schema($writtenIn->key) : null;
+        $own = $writtenIn->schemaKey === null ? null : $this->schema($writtenIn->schemaKey);
 
         return $own === null ? $this->globals : [$own, ...$this->globals];
     }

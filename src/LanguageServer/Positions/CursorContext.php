@@ -79,7 +79,7 @@ final readonly class CursorContext
         $nodes = [];
         $parents = [];
 
-        foreach ($syntax->children as $child) {
+        foreach ([...$syntax->prelude, ...$syntax->children] as $child) {
             self::collect($child, null, $offset, $nodes, $parents);
         }
 
@@ -97,7 +97,7 @@ final readonly class CursorContext
         $scope = null;
 
         if ($innermost !== null) {
-            foreach ($syntax->children as $child) {
+            foreach ([...$syntax->prelude, ...$syntax->children] as $child) {
                 $scope = self::scopeOf($innermost, $child, $headerless, $hasRows, $targetOf);
 
                 if ($scope !== null) {

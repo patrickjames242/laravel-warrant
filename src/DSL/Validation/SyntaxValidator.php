@@ -17,9 +17,7 @@ use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\DSL\Parsing\SyntaxProducer;
 use Warrant\DSL\Parsing\SyntaxProducerKind;
 use Warrant\DSL\Resolution\ConstructLookup;
-use Warrant\DSL\Resolution\GlobalSchemaId;
-use Warrant\DSL\Resolution\ISchemaId;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Vocabulary;
 
 /**
@@ -210,7 +208,7 @@ final class SyntaxValidator
         }
 
         $answeredByGlobal = $this->input->catalog !== null
-            && $this->constructs()->writtenIn($producer, null) instanceof GlobalSchemaId;
+            && $this->constructs()->writtenIn($producer, null)?->globalClass !== null;
 
         if ($answeredByGlobal) {
             $this->fail(
@@ -253,7 +251,7 @@ final class SyntaxValidator
      *   catalog has it.
      * @param string|null $schemaKey Its key.
      */
-    private function writtenIn(INode $node, ?Vocabulary $schema, ?string $schemaKey): ?ISchemaId
+    private function writtenIn(INode $node, ?Vocabulary $schema, ?string $schemaKey): ?NameSearch
     {
         if ($this->input->catalog === null) {
             return null;
@@ -261,7 +259,7 @@ final class SyntaxValidator
 
         $writtenIn = $this->constructs()->writtenIn($node->location->source->producer(), $schemaKey);
 
-        return $writtenIn instanceof KeyedSchemaId && $schema === null ? null : $writtenIn;
+        return $writtenIn?->schemaKey !== null && $schema === null ? null : $writtenIn;
     }
 
     /**

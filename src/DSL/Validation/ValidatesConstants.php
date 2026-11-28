@@ -6,7 +6,7 @@ use Warrant\DSL\Parsing\ASTNodes\ConstantRef;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\SqlRef;
 use Warrant\DSL\Parsing\DiagnosticCode;
-use Warrant\DSL\Resolution\ISchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Schema\Constants\ConstantDefinition;
 
 /**
@@ -27,10 +27,10 @@ trait ValidatesConstants
      * body among them whose constant is not a string.
      *
      * @param list<INode> $arguments Arguments as written.
-     * @param ISchemaId|null $writtenIn Where a bare name among them is looked up
+     * @param NameSearch|null $writtenIn Where a bare name among them is looked up
      *   from; null when that is not known.
      */
-    private function assertConstantsResolve(array $arguments, ?ISchemaId $writtenIn): void
+    private function assertConstantsResolve(array $arguments, ?NameSearch $writtenIn): void
     {
         foreach ($arguments as $argument) {
             if ($argument instanceof ConstantRef) {
@@ -57,9 +57,9 @@ trait ValidatesConstants
      * name written where no schema is known, or a name the text is missing,
      * which was reported where it was read.
      *
-     * @param ISchemaId|null $writtenIn Where a bare name is looked up from.
+     * @param NameSearch|null $writtenIn Where a bare name is looked up from.
      */
-    private function resolvedConstant(ConstantRef $ref, ?ISchemaId $writtenIn): ?ConstantDefinition
+    private function resolvedConstant(ConstantRef $ref, ?NameSearch $writtenIn): ?ConstantDefinition
     {
         $catalog = $this->input->catalog;
         $name = $ref->name->name;

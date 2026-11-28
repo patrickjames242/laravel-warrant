@@ -1,7 +1,7 @@
 <?php
 
-use Warrant\DSL\Resolution\GlobalSchemaId;
 use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\Registry\SchemaRegistry;
 use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Constants\Constant;
@@ -251,7 +251,7 @@ it('refuses an empty explicit constant name', function () {
 
 it('looks a bare constant up in the schema it is written in, then in the globals in order', function () {
     $lookup = schemaConstantRegistry()->constructs();
-    $payroll = new KeyedSchemaId('payroll');
+    $payroll = NameSearch::inSchema('payroll');
 
     expect($lookup->constant('shared', $payroll)?->definition->value)->toBe('payroll')
         ->and($lookup->constant('shared', $payroll)?->schemaClass())->toBe(SchemaConstantPayrollSchema::class)
@@ -263,7 +263,7 @@ it('looks a bare constant up in the schema it is written in, then in the globals
 
 it('looks a bare constant written in a global up in the globals alone', function () {
     $registry = schemaConstantRegistry();
-    $writtenInGlobal = new GlobalSchemaId(SchemaConstantOtherModulesSchema::class, $registry);
+    $writtenInGlobal = NameSearch::inGlobalSchema(SchemaConstantOtherModulesSchema::class);
 
     expect($registry->constructs()->constant('shared', $writtenInGlobal)?->definition->value)->toBe('global')
         ->and($registry->constructs()->constant('payroll_module', $writtenInGlobal))->toBeNull();
@@ -288,6 +288,6 @@ it('finds no prefixed constant under a key no schema is registered under', funct
 it('refuses two global schemas declaring the same constant', function () {
     $registry = schemaConstantRegistry([SchemaConstantModulesSchema::class, SchemaConstantDuplicateModulesSchema::class]);
 
-    expect(fn () => $registry->constructs()->constant('anything', new KeyedSchemaId('payroll')))
+    expect(fn () => $registry->constructs()->constant('anything', NameSearch::inSchema('payroll')))
         ->toThrow(LogicException::class, 'both declare constant [reports_module]');
 });

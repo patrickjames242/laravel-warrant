@@ -11,6 +11,7 @@ use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Resolution\ConstructLookup;
 use Warrant\DSL\Resolution\GlobalSchemaId;
 use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
 use Warrant\Registry\SchemaRegistry;
@@ -178,7 +179,7 @@ function globalDocsSql(string $role, string $ability): string
 }
 
 it('resolves a name written in a schema to the schema\'s own construct first', function () {
-    $found = (new ConstructLookup(Warrant::registry()))->condition('is_staff', new KeyedSchemaId('global_docs'));
+    $found = (new ConstructLookup(Warrant::registry()))->condition('is_staff', NameSearch::inSchema('global_docs'));
 
     expect($found->declaredIn())->toEqual(new KeyedSchemaId('global_docs'))
         ->and($found->schemaClass())->toBe(GlobalDocSchema::class)
@@ -186,14 +187,14 @@ it('resolves a name written in a schema to the schema\'s own construct first', f
 });
 
 it('resolves a name a schema does not declare to the first global that does', function () {
-    $found = (new ConstructLookup(Warrant::registry()))->ruleTemplate('staff_only', new KeyedSchemaId('global_docs'));
+    $found = (new ConstructLookup(Warrant::registry()))->ruleTemplate('staff_only', NameSearch::inSchema('global_docs'));
 
     expect($found->declaredIn())->toEqual(new GlobalSchemaId(GlobalAuditSchema::class, Warrant::registry()))
         ->and($found->schemaClass())->toBe(GlobalAuditSchema::class);
 });
 
 it('resolves a name written in a global among every global, not only the one it was written in', function () {
-    $found = (new ConstructLookup(Warrant::registry()))->condition('is_staff', new GlobalSchemaId(GlobalAuditSchema::class, Warrant::registry()));
+    $found = (new ConstructLookup(Warrant::registry()))->condition('is_staff', NameSearch::inGlobalSchema(GlobalAuditSchema::class));
 
     expect($found->declaredIn())->toEqual(new GlobalSchemaId(GlobalTenancySchema::class, Warrant::registry()))
         ->and($found->schemaClass())->toBe(GlobalTenancySchema::class)
@@ -289,16 +290,16 @@ it('builds no global until a lookup reaches the globals, and then every one, to 
     GlobalCountedSchema::$built = 0;
     $registry = new SchemaRegistry(['global_docs' => GlobalDocSchema::class], [GlobalTenancySchema::class, GlobalCountedSchema::class]);
 
-    $registry->constructs()->condition('is_audited', new KeyedSchemaId('global_docs'));
+    $registry->constructs()->condition('is_audited', NameSearch::inSchema('global_docs'));
     expect(GlobalCountedSchema::$built)->toBe(0);
 
-    $registry->constructs()->condition('in_current_tenant', new KeyedSchemaId('global_docs'));
+    $registry->constructs()->condition('in_current_tenant', NameSearch::inSchema('global_docs'));
     expect(GlobalCountedSchema::$built)->toBe(1);
 });
 
 it('refuses two global schemas declaring the same name, on every lookup that reaches them', function () {
     $registry = new SchemaRegistry([], [GlobalTenancySchema::class, GlobalDuplicateStaffSchema::class]);
-    $lookUp = fn () => $registry->constructs()->condition('in_current_tenant', new KeyedSchemaId('nowhere'));
+    $lookUp = fn () => $registry->constructs()->condition('in_current_tenant', NameSearch::inSchema('nowhere'));
     $message = 'Global schemas [GlobalTenancySchema] and [GlobalDuplicateStaffSchema] both declare condition [is_staff]; '
         .'a name may be declared by only one global schema, since the one listed first would always be found. Rename one of them.';
 
@@ -309,7 +310,7 @@ it('refuses two global schemas declaring the same name, on every lookup that rea
 it('refuses a class listed under global that is not a global schema', function () {
     $registry = new SchemaRegistry([], [GlobalDocSchema::class]);
 
-    expect(fn () => $registry->constructs()->condition('anything', new KeyedSchemaId('nowhere')))
+    expect(fn () => $registry->constructs()->condition('anything', NameSearch::inSchema('nowhere')))
         ->toThrow(InvalidArgumentException::class, 'Schema [GlobalDocSchema] is listed under `global`, but does not implement');
 });
 

@@ -11,6 +11,7 @@ use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
 use Warrant\Rules\IRuleProvider;
 use Warrant\Rules\RuleProviderContext;
+use Warrant\Tests\Fixtures\Imports\ImportGlobalsSchema;
 use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsAdminFiles;
 use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsEveryFile;
 use Warrant\Tests\Fixtures\Imports\Expansion\Middleware\GuardsInEveryForm;
@@ -22,6 +23,7 @@ const EXPANDED_IMPORTS = __DIR__.'/Fixtures/Imports/expansion';
 
 beforeEach(function () {
     config()->set('warrant.imports.base_path', EXPANDED_IMPORTS);
+    config()->set('warrant.global', [ImportGlobalsSchema::class]);
     app()->forgetInstance(ImportResolver::class);
     useWarrantSchemas(['course_sections' => WarrantTestSchema::class, 'other_sections' => WarrantScopedModelSchema::class]);
 });
@@ -78,9 +80,9 @@ it('puts an import\'s rules ahead of the rules written after it', function () {
 });
 
 it('guards what a prelude when block brings in with its condition, and the otherwise body with its negation', function () {
-    expect(importedRules("when is_advisor {\n    @import /teacher\n} otherwise {\n    @import /advisor\n}"))->toBe([
-        'if is_advisor and is_teacher they can view',
-        'if not is_advisor and is_advisor they can update',
+    expect(importedRules("when is_admin {\n    @import /teacher\n} otherwise {\n    @import /advisor\n}"))->toBe([
+        'if is_admin and is_teacher they can view',
+        'if not is_admin and is_advisor they can update',
     ]);
 });
 
@@ -107,15 +109,15 @@ it('counts a rule file handed over whole as brought in, so a cycle back to it en
 });
 
 it('brings in one file under two different conditions twice, once under each', function () {
-    expect(importedRules("when is_advisor {\n    @import /teacher\n}\nwhen is_teacher {\n    @import /teacher\n}"))->toBe([
-        'if is_advisor and is_teacher they can view',
-        'if is_teacher and is_teacher they can view',
+    expect(importedRules("when is_admin {\n    @import /teacher\n}\nwhen is_member {\n    @import /teacher\n}"))->toBe([
+        'if is_admin and is_teacher they can view',
+        'if is_member and is_teacher they can view',
     ]);
 });
 
 it('ends a file importing itself under a condition once that condition is already around it', function () {
     expect(importedRules('@import /when-cycle/a'))->toBe([
-        'if is_teacher they can view',
+        'if is_member they can view',
         'they can view',
     ]);
 });
@@ -137,14 +139,14 @@ it('refuses a binding in an imported file\'s prelude', function () {
 });
 
 it('puts the value of a binding in a prelude when condition on the rules it guards', function () {
-    expect(importedRules(warrant("when is_teacher(:subject) {\n    @import /teacher\n}", ['subject' => 'math'])))
-        ->toBe(["if is_teacher('math') and is_teacher they can view"]);
+    expect(importedRules(warrant("when is_admin(:subject) {\n    @import /teacher\n}", ['subject' => 'math'])))
+        ->toBe(["if is_admin('math') and is_teacher they can view"]);
 });
 
 it('imports the file a binding as a path is given', function () {
-    expect(importedRules(warrant("@import :file\nwhen is_advisor {\n    @import :guarded\n}", ['file' => '/teacher', 'guarded' => '/advisor'])))->toBe([
+    expect(importedRules(warrant("@import :file\nwhen is_admin {\n    @import :guarded\n}", ['file' => '/teacher', 'guarded' => '/advisor'])))->toBe([
         'if is_teacher they can view',
-        'if is_advisor and is_advisor they can update',
+        'if is_admin and is_advisor they can update',
     ]);
 });
 
@@ -216,8 +218,8 @@ it('passes each imported file through middleware, which can guard its rules and 
     useImportMiddleware([GuardsAdminFiles::class]);
 
     expect(importedRules("@import /middleware/documents.admin\n@import /middleware/documents"))->toBe([
-        'if is_advisor and is_teacher they can view',
-        'if is_advisor they can create',
+        'if is_admin and is_teacher they can view',
+        'if is_admin they can create',
         'they can publish',
     ]);
 });
@@ -226,8 +228,8 @@ it('runs middleware in the order configured, each on what the one before it answ
     useImportMiddleware([GuardsAdminFiles::class, GuardsEveryFile::class]);
 
     expect(importedRules('@import /middleware/documents.admin'))->toBe([
-        'if is_teacher and is_advisor and is_teacher and is_teacher they can view',
-        'if is_teacher and is_advisor they can create',
+        'if is_member and is_admin and is_member and is_teacher they can view',
+        'if is_member and is_admin they can create',
     ]);
 });
 
@@ -244,8 +246,8 @@ it('ends a cycle through a file a middleware wraps', function () {
     useImportMiddleware([GuardsAdminFiles::class]);
 
     expect(importedRules('@import /middleware/self.admin'))->toBe([
-        'if is_advisor and is_advisor they can view',
-        'if is_advisor they can view',
+        'if is_admin and is_admin they can view',
+        'if is_admin they can view',
     ]);
 });
 
@@ -268,10 +270,10 @@ it('wraps a file in a condition written in any form', function (Closure $conditi
 
     expect(importedRules('@import /teacher'))->toBe([$rule]);
 })->with([
-    'text' => [fn () => 'is_advisor', 'if is_advisor and is_teacher they can view'],
-    'text with bindings' => [fn () => warrant('is_advisor(:subject)', ['subject' => 'math']), "if is_advisor('math') and is_teacher they can view"],
-    'a condition builder' => [fn () => Build::condition()->if('is_advisor')->orIf('is_teacher'), 'if (is_advisor or is_teacher) and is_teacher they can view'],
-    'a node' => [fn () => WarrantSyntax::parse('not is_advisor')->validateWithoutSchemas()->conditionExpression(), 'if not is_advisor and is_teacher they can view'],
+    'text' => [fn () => 'is_admin', 'if is_admin and is_teacher they can view'],
+    'text with bindings' => [fn () => warrant('is_admin(:subject)', ['subject' => 'math']), "if is_admin('math') and is_teacher they can view"],
+    'a condition builder' => [fn () => Build::condition()->if('is_admin')->orIf('is_member'), 'if (is_admin or is_member) and is_teacher they can view'],
+    'a node' => [fn () => WarrantSyntax::parse('not is_admin')->validateWithoutSchemas()->conditionExpression(), 'if not is_admin and is_teacher they can view'],
 ]);
 
 it('refuses a condition builder with no terms', function () {

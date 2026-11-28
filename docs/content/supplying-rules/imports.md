@@ -180,6 +180,28 @@ when is_admin {
 A `when` block that holds an import holds imports only. A rule written in one is
 reported: write it after the imports, in a `when` block of its own.
 
+### Only the global schemas' conditions
+
+What a `when` around imports guards may be for any schema, so its condition
+names conditions a [global schema](/schemas/global-schemas/) declares, global or
+derived, which mean the same for every schema. A condition of a keyed schema is
+reported:
+
+```text
+Condition [is_owner] is declared by no global schema; a `when` around imports names the conditions of the global schemas only, since what it imports may be for any schema.
+```
+
+`can(...)` and `check(...)` name the schema they ask about, so they may stand
+there too.
+
+A schema's own condition comes before a global one of the same name when its
+rules are compiled, so a schema whose rules import under such a `when` may not
+declare a condition named as one the `when` uses:
+
+```text
+Schema [documents] declares condition [is_admin] too, so its own would answer for the global schema's that a `when` around imports names; rename one of them.
+```
+
 ## Each file once
 
 A file reached by two imports is brought in once, and a cycle of imports ends
@@ -283,8 +305,9 @@ final class GuardAdminRuleFiles implements IImportMiddleware
 
 `wrappedInWhen()` puts every rule of the file under the condition, the files it
 imports included. The condition may be text, `warrant()` text with bindings, a
-condition builder, a `Build::can()` or `Build::check()`, or a node. A mistake in
-it names the middleware and the file.
+condition builder, a `Build::can()` or `Build::check()`, or a node. Like any
+`when` around imports, it names the global schemas' conditions only. A mistake
+in it names the middleware and the file.
 
 `ImportedFile` also gives the file's real `path`, the `pathWrittenAs` by the
 import, the `schemaKey` whose rules are being expanded, and the `importedBy`

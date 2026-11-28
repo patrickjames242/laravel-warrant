@@ -6,7 +6,7 @@ use Warrant\DSL\Expanding\Expander;
 use Warrant\DSL\Expanding\ExpansionTrail;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 
 /**
  * How {@see Expander} expands a `check(...)`: its predicate is read
@@ -42,7 +42,7 @@ trait ExpandsCheckPredicates
             $node->predicate,
             $target,
             $targetKey,
-            new KeyedSchemaId($targetKey),
+            NameSearch::inSchema($targetKey),
             $trail,
         );
 

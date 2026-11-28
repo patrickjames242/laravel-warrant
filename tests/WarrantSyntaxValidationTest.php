@@ -14,7 +14,7 @@ use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\DSL\Parsing\SyntaxProducer;
 use Warrant\DSL\Parsing\WarrantParser;
 use Warrant\DSL\ISchemaCatalog;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\DSL\Validation\GenericMode;
 use Warrant\DSL\Validation\LanguageRuleMessages;
 use Warrant\DSL\Validation\RuleValidationException;
@@ -352,7 +352,7 @@ it('holds rules with no header to naming their abilities, or not, as the mode sa
     'named clause, required generic' => ['if is_teacher they can view', GenericMode::RequireGeneric, [LanguageRuleMessages::namedWhereGeneric('This can/cannot clause')]],
     'named include, required generic' => ['@include anything for view', GenericMode::RequireGeneric, [
         LanguageRuleMessages::namedWhereGeneric('This @include'),
-        LanguageRuleMessages::unknownTemplate(new KeyedSchemaId('course_sections'), 'anything'),
+        LanguageRuleMessages::unknownTemplate(NameSearch::inSchema('course_sections'), 'anything'),
     ]],
     'a block, required generic' => ['can they view { if is_teacher they can }', GenericMode::RequireGeneric, [LanguageRuleMessages::namedWhereGeneric('An ability block')]],
     'generic, either' => ['if is_teacher they can', GenericMode::Either, []],

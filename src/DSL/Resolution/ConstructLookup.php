@@ -43,7 +43,7 @@ final class ConstructLookup
     ) {
     }
 
-    public function condition(string $name, ISchemaId $writtenIn): ?FoundCondition
+    public function condition(string $name, NameSearch $writtenIn): ?FoundCondition
     {
         foreach ($this->searchForConstruct($writtenIn) as [$id, $vocabulary]) {
             $definition = $vocabulary->condition($name);
@@ -56,7 +56,7 @@ final class ConstructLookup
         return null;
     }
 
-    public function ruleTemplate(string $name, ISchemaId $writtenIn): ?FoundRuleTemplate
+    public function ruleTemplate(string $name, NameSearch $writtenIn): ?FoundRuleTemplate
     {
         foreach ($this->searchForConstruct($writtenIn) as [$id, $vocabulary]) {
             $definition = $vocabulary->ruleTemplate($name);
@@ -73,7 +73,7 @@ final class ConstructLookup
      * The constant a bare name written in $writtenIn names. An ability is a
      * constant, so it is found here too.
      */
-    public function constant(string $name, ISchemaId $writtenIn): ?FoundConstant
+    public function constant(string $name, NameSearch $writtenIn): ?FoundConstant
     {
         foreach ($this->searchForConstruct($writtenIn) as [$id, $vocabulary]) {
             $definition = $vocabulary->constant($name);
@@ -107,7 +107,7 @@ final class ConstructLookup
      *
      * @return list<string>
      */
-    public function conditionKeysFrom(ISchemaId $writtenIn): array
+    public function conditionKeysFrom(NameSearch $writtenIn): array
     {
         $keys = [];
 
@@ -124,7 +124,7 @@ final class ConstructLookup
      *
      * @return list<string>
      */
-    public function constantNamesFrom(ISchemaId $writtenIn): array
+    public function constantNamesFrom(NameSearch $writtenIn): array
     {
         $names = [];
 
@@ -141,7 +141,7 @@ final class ConstructLookup
      *
      * @return list<string>
      */
-    public function ruleTemplateKeysFrom(ISchemaId $writtenIn): array
+    public function ruleTemplateKeysFrom(NameSearch $writtenIn): array
     {
         $keys = [];
 
@@ -177,23 +177,24 @@ final class ConstructLookup
     }
 
     /**
-     * The schema the text $producer answered with was written in: the global
-     * schema whose method answered, when one did, and otherwise $schemaKey, the
-     * keyed schema the text's rules are for. Null when neither is known.
+     * Where the names in the text $producer answered with are looked up: the
+     * global schemas alone, when a global schema's method answered, and
+     * otherwise $schemaKey, the keyed schema the text's rules are for, then the
+     * global schemas. Null when neither is known.
      *
-     * @return ($schemaKey is string ? ISchemaId : ISchemaId|null)
+     * @return ($schemaKey is string ? NameSearch : NameSearch|null)
      */
-    public function writtenIn(?SyntaxProducer $producer, ?string $schemaKey): ?ISchemaId
+    public function writtenIn(?SyntaxProducer $producer, ?string $schemaKey): ?NameSearch
     {
         $class = $producer?->schemaClass;
 
         foreach ($class === null ? [] : $this->catalog->globalClasses() as $global) {
             if (strcasecmp($global, ltrim($class, '\\')) === 0) {
-                return new GlobalSchemaId($global, $this->catalog);
+                return NameSearch::inGlobalSchema($global);
             }
         }
 
-        return $schemaKey === null ? null : new KeyedSchemaId($schemaKey);
+        return $schemaKey === null ? null : NameSearch::inSchema($schemaKey);
     }
 
     /**
@@ -202,13 +203,13 @@ final class ConstructLookup
      *
      * @return iterable<array{ISchemaId, Vocabulary}>
      */
-    private function searchForConstruct(ISchemaId $writtenIn): iterable
+    private function searchForConstruct(NameSearch $writtenIn): iterable
     {
-        if ($writtenIn instanceof KeyedSchemaId) {
-            $vocabulary = $this->catalog->find($writtenIn->key);
+        if ($writtenIn->schemaKey !== null) {
+            $vocabulary = $this->catalog->find($writtenIn->schemaKey);
 
             if ($vocabulary !== null) {
-                yield [$writtenIn, $vocabulary];
+                yield [new KeyedSchemaId($writtenIn->schemaKey), $vocabulary];
             }
         }
 

@@ -4,6 +4,7 @@ namespace Warrant\DSL\Parsing\ASTNodes;
 
 use InvalidArgumentException;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
+use Warrant\DSL\Parsing\SyntaxProducerKind;
 
 /**
  * A `when <condition> { ... }` block, with an optional `otherwise { ... }`: a
@@ -64,6 +65,28 @@ final readonly class WhenBlockNode implements IRuleEntryNode
             $this->otherwiseEntries === null ? null : $applied($this->otherwiseEntries),
             $this->location,
         );
+    }
+
+    /**
+     * Whether the block is written around imports, and so for every schema
+     * alike: a block of a text's prelude, whose bodies hold imports, or one an
+     * import middleware wrapped an imported file's rules in. Its condition names
+     * the global schemas' conditions only, since what it guards may be for any
+     * schema.
+     */
+    public function isAroundImports(): bool
+    {
+        if ($this->location->source->producer()?->kind === SyntaxProducerKind::ImportMiddleware) {
+            return true;
+        }
+
+        foreach ([...$this->entries, ...$this->otherwiseEntries ?? []] as $entry) {
+            if ($entry instanceof ImportNode || ($entry instanceof self && $entry->isAroundImports())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

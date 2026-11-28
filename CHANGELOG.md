@@ -17,7 +17,10 @@ The VS Code extension keeps its own changelog in `editors/vscode/CHANGELOG.md`.
   directory imports its `index.warrant`. See
   [importing rule files](docs/content/supplying-rules/imports.md).
 - An import inside a `when` block puts the block's condition on every rule the
-  file brings in, and an `otherwise` block its negation.
+  file brings in, and an `otherwise` block its negation. The condition names
+  conditions a global schema declares, global or derived, and `can(...)` and
+  `check(...)`; a keyed schema's are reported, since what it guards may be for
+  any schema, and so is a keyed schema declaring a condition of the same name.
 - Each file is brought in once: a file two imports reach, and every file in a
   cycle of imports, is brought in once per set of `when` conditions around it.
 - An imported file may hold blocks for any schema; each schema that imports it

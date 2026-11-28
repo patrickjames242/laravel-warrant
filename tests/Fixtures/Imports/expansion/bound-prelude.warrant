@@ -1,4 +1,4 @@
-when is_teacher(:subject) {
+when is_admin(:subject) {
     @import ./teacher
 }
 

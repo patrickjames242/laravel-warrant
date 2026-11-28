@@ -211,6 +211,9 @@ enum DiagnosticCode: string
     /** A binding in a rule file an `@import` brought in, which nothing passes a value. */
     case BindingInImportedFile = 'binding-in-imported-file';
 
+    /** A condition a schema declares under the name of the global schema's condition a `when` around imports names. */
+    case GlobalConditionShadowed = 'global-condition-shadowed';
+
     /** An import path written with a `\` separator or a Windows drive, which reads only on one kind of machine. */
     case ImportPathNotPortable = 'import-path-not-portable';
 

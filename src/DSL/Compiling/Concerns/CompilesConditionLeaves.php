@@ -11,7 +11,7 @@ use Warrant\DSL\Compiling\WhereClause\CompiledWhereClauseNode;
 use Warrant\DSL\Expanding\Expander;
 use Warrant\DSL\Parsing\ASTNodes\ConditionNode;
 use Warrant\DSL\Resolution\FoundCondition;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\DSL\Validation\LanguageRuleMessages;
 use Warrant\Facades\Warrant;
 use Warrant\Schema\Conditions\Global\GlobalConditionContext;
@@ -28,7 +28,7 @@ trait CompilesConditionLeaves
 {
     private function conditionLeaf(ConditionNode $node, CompilationContext $ctx): CompiledWhereClauseNode
     {
-        $writtenIn = $ctx->writtenIn ?? new KeyedSchemaId($this->schemaKey);
+        $writtenIn = $ctx->writtenIn ?? NameSearch::inSchema($this->schemaKey);
         $found = Warrant::registry()->constructs()->condition($node->conditionKey->name, $writtenIn);
         $definition = $found?->definition;
 

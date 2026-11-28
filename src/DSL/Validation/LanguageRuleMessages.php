@@ -2,9 +2,7 @@
 
 namespace Warrant\DSL\Validation;
 
-use Warrant\DSL\Resolution\GlobalSchemaId;
-use Warrant\DSL\Resolution\ISchemaId;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 
 /**
  * The words for a rule of the language broken by text the parser can read: an
@@ -21,28 +19,28 @@ use Warrant\DSL\Resolution\KeyedSchemaId;
 final class LanguageRuleMessages
 {
     /**
-     * @param ISchemaId $writtenIn The schema the `@include` was written in.
+     * @param NameSearch $writtenIn Where the `@include`'s template is looked up.
      * @param string $templateKey The template it names.
      */
-    public static function unknownTemplate(ISchemaId $writtenIn, string $templateKey): string
+    public static function unknownTemplate(NameSearch $writtenIn, string $templateKey): string
     {
         return sprintf('Rule template [%s], named by an @include, %s', $templateKey, self::declaredByNone($writtenIn));
     }
 
     /**
-     * @param ISchemaId $writtenIn The schema the condition's name was written in.
+     * @param NameSearch $writtenIn Where the condition's name is looked up.
      * @param string $conditionKey The condition it names.
      */
-    public static function unknownCondition(ISchemaId $writtenIn, string $conditionKey): string
+    public static function unknownCondition(NameSearch $writtenIn, string $conditionKey): string
     {
         return sprintf('Condition [%s] %s', $conditionKey, self::declaredByNone($writtenIn));
     }
 
     /**
-     * @param ISchemaId $writtenIn The schema the constant's name was written in.
+     * @param NameSearch $writtenIn Where the constant's name is looked up.
      * @param string $name The constant it names.
      */
-    public static function unknownConstant(ISchemaId $writtenIn, string $name): string
+    public static function unknownConstant(NameSearch $writtenIn, string $name): string
     {
         return sprintf('Constant [%s] %s', $name, self::declaredByNone($writtenIn));
     }
@@ -159,23 +157,40 @@ final class LanguageRuleMessages
     }
 
     /**
-     * That none of the schemas a name written in $writtenIn is looked up in
-     * declares it: the schema itself and the globals, or, for text a global
-     * schema answered with, the globals alone.
+     * That none of the schemas $writtenIn searches declares a name: the schema
+     * itself and the globals, or the globals alone, for text a global schema
+     * answered with or text written for every schema.
      */
-    private static function declaredByNone(ISchemaId $writtenIn): string
+    private static function declaredByNone(NameSearch $writtenIn): string
     {
         return match (true) {
-            $writtenIn instanceof KeyedSchemaId => sprintf(
+            $writtenIn->schemaKey !== null => sprintf(
                 'is declared by neither schema [%s] nor any global schema.',
-                $writtenIn->key,
+                $writtenIn->schemaKey,
             ),
-            $writtenIn instanceof GlobalSchemaId => sprintf(
+            $writtenIn->globalClass !== null => sprintf(
                 'is declared by no global schema; the text global schema [%s] answers with looks only in the global '
                     .'schemas.',
-                $writtenIn->class,
+                $writtenIn->globalClass,
             ),
+            default => 'is declared by no global schema; a `when` around imports names the conditions of the global '
+                .'schemas only, since what it imports may be for any schema.',
         };
+    }
+
+    /**
+     * That schema $schemaKey declares a condition of the name a `when` around
+     * imports gives a global schema's, which the schema's own would then answer
+     * for.
+     */
+    public static function shadowsGlobalCondition(string $schemaKey, string $conditionKey): string
+    {
+        return sprintf(
+            'Schema [%s] declares condition [%s] too, so its own would answer for the global schema\'s that a '
+                .'`when` around imports names; rename one of them.',
+            $schemaKey,
+            $conditionKey,
+        );
     }
 
     /**

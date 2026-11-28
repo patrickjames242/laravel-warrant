@@ -16,10 +16,13 @@ use Warrant\DSL\Validation\GenericMode;
 use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\DSL\Validation\ValidationInput;
 use Warrant\Facades\Warrant;
+use Warrant\Tests\Fixtures\Imports\ImportGlobalsSchema;
+use Warrant\Tests\Fixtures\Imports\ImportShadowedGlobalsSchema;
 
 const VALIDATED_IMPORTS = __DIR__.'/Fixtures/Imports';
 
 beforeEach(function () {
+    config()->set('warrant.global', [ImportGlobalsSchema::class]);
     useWarrantSchemas(['course_sections' => WarrantTestSchema::class]);
 });
 
@@ -86,7 +89,7 @@ it('reports a relative path in text that belongs to no file', function () {
 });
 
 it('checks the paths in a prelude when block', function () {
-    $syntax = ruleFileText("when is_teacher {\n@import ./roles/editor\n@import ./missing\n}\nfor course_sections { }");
+    $syntax = ruleFileText("when is_admin {\n@import ./roles/editor\n@import ./missing\n}\nfor course_sections { }");
 
     expect(importMistakes(producedFor($syntax, 'course_sections', GenericMode::RequireNotGeneric)))
         ->toBe([[DiagnosticCode::ImportPathUnresolved, './missing']]);
@@ -130,13 +133,13 @@ it('refuses an import before a condition', function () {
 });
 
 it('refuses rules in a when block of the prelude', function () {
-    $syntax = ruleFileText("when is_teacher {\n@import /roles\nthey can view\n}\nfor course_sections { }");
+    $syntax = ruleFileText("when is_admin {\n@import /roles\nthey can view\n}\nfor course_sections { }");
 
     expect(importMistakes(producedFor($syntax, 'course_sections', GenericMode::RequireNotGeneric)))
         ->toBe([[DiagnosticCode::ImportMixedWithRules, 'they can view']]);
 });
 
-it('checks a prelude when condition against the schema the text is for', function () {
+it('checks a prelude when condition against the global schemas', function () {
     $syntax = WarrantSyntax::parse("when is_teachr { @import /roles }\nthey can view");
 
     expect(importMistakes(producedFor($syntax, 'course_sections', GenericMode::RequireNotGeneric)))
@@ -168,8 +171,8 @@ it('accepts rules with no for header in a string, and a rule file of imports alo
 // -- bindings in the prelude ----------------------------------------------------
 
 it('checks the bindings in a prelude when condition as any other', function () {
-    $given = WarrantParser::parse(new BoundSyntax("when is_teacher(:subject) { @import /roles }\nthey can view", ['subject' => 'math']));
-    $missing = WarrantSyntax::parse("when is_teacher(:subject) { @import /roles }\nthey can view");
+    $given = WarrantParser::parse(new BoundSyntax("when is_admin(:subject) { @import /roles }\nthey can view", ['subject' => 'math']));
+    $missing = WarrantSyntax::parse("when is_admin(:subject) { @import /roles }\nthey can view");
 
     expect(mistakesOf($given, new ValidationInput(null)))->toBe([])
         ->and(array_map(static fn (Diagnostic $d): string => $d->message, mistakesOf($missing, new ValidationInput(null))))
@@ -191,5 +194,41 @@ it('looks for no path given by a binding when the values are not being checked',
     $syntax = WarrantSyntax::parse("@import :file\nfor course_sections { }");
 
     expect(mistakesOf($syntax, new ValidationInput(Warrant::registry(), checkBindingValues: false, imports: importFixturesResolver())))->toBe([]);
+});
+
+// -- conditions around imports ----------------------------------------------------
+
+it('takes only the global schemas\' conditions in a when around imports', function (string $condition, array $mistakes) {
+    $syntax = producedFor(WarrantSyntax::parse("when {$condition} { @import /roles }\nthey can view"), 'course_sections', GenericMode::RequireNotGeneric);
+
+    expect(importMistakes($syntax))->toBe($mistakes);
+})->with([
+    'a global condition' => ['is_admin', []],
+    'a derived condition of a global schema' => ['is_staff_admin', []],
+    'can(...) and check(...)' => ['can(view for course_sections) or check(is_teacher for course_sections)', []],
+    'a condition of the schema the text is for' => ['is_teacher', [[DiagnosticCode::UnknownCondition, 'is_teacher']]],
+]);
+
+it('says why a condition of a keyed schema is refused around imports', function () {
+    $syntax = producedFor(WarrantSyntax::parse("when is_teacher { @import /roles }\nthey can view"), 'course_sections', GenericMode::RequireNotGeneric);
+    [$mistake] = mistakesOf($syntax, new ValidationInput(Warrant::registry(), imports: importFixturesResolver()));
+
+    expect($mistake->message)->toContain('Condition [is_teacher] is declared by no global schema; a `when` around imports names the conditions of the global schemas only');
+});
+
+it('checks a when around imports in a rule file whose schema is not known', function () {
+    $syntax = WarrantParser::analyze("when is_teacher { @import /roles }\n\nfor course_sections { }", SyntaxProducer::editor('/app/rules.warrant'))->syntax;
+
+    expect(array_map(static fn (Diagnostic $d): DiagnosticCode => $d->code, mistakesOf($syntax, new ValidationInput(Warrant::registry(), checkBindingValues: false))))
+        ->toBe([DiagnosticCode::UnknownCondition]);
+});
+
+it('refuses a global condition around imports that the schema the text is for declares too', function () {
+    config()->set('warrant.global', [ImportGlobalsSchema::class, ImportShadowedGlobalsSchema::class]);
+    useWarrantSchemas(['course_sections' => WarrantTestSchema::class]);
+
+    $syntax = producedFor(WarrantSyntax::parse("when is_teacher { @import /roles }\nthey can view"), 'course_sections', GenericMode::RequireNotGeneric);
+
+    expect(importMistakes($syntax))->toBe([[DiagnosticCode::GlobalConditionShadowed, 'is_teacher']]);
 });
 

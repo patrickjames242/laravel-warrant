@@ -6,10 +6,10 @@ use Warrant\DSL\Parsing\ASTNodes\ConstantRef;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\NameNode;
+use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
 use Warrant\DSL\Parsing\Positions\Span;
 use Warrant\DSL\Resolution\FoundConstant;
-use Warrant\DSL\Resolution\ISchemaId;
-use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Resolution\NameSearch;
 use Warrant\LanguageServer\Documents\AnalyzedFragment;
 use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Positions\CursorContext;
@@ -64,10 +64,11 @@ final readonly class Located
     }
 
     /**
-     * The schema the text naming $schemaKey's names at the position was written
-     * in, which its conditions and templates are looked up from. A `for` header
-     * or `check(...)` naming a schema other than the text's own says the names
-     * are that schema's; otherwise it is the global schema that answered with
+     * Where the conditions and templates named at the position are looked up,
+     * $schemaKey being the schema they belong to as the cursor's scope says. A
+     * `for` header or `check(...)` naming a schema other than the text's own
+     * says the names are that schema's; a `when` around imports looks in the
+     * global schemas alone; otherwise it is the global schema that answered with
      * the text, when one did, or the schema the text is about. Null when neither
      * is known.
      *
@@ -75,10 +76,16 @@ final readonly class Located
      * @param string|null $schemaKey The schema the names at the position belong
      *   to, as the cursor's scope says.
      */
-    public function writtenIn(VocabularyIndex $vocabulary, ?string $schemaKey): ?ISchemaId
+    public function writtenIn(VocabularyIndex $vocabulary, ?string $schemaKey): ?NameSearch
     {
         if ($schemaKey !== null && $schemaKey !== $this->fragment->fragment->schemaKey) {
-            return new KeyedSchemaId($schemaKey);
+            return NameSearch::inSchema($schemaKey);
+        }
+
+        foreach ($this->context->nodes as $node) {
+            if ($node instanceof WhenBlockNode && $node->isAroundImports()) {
+                return NameSearch::inGlobalSchemas();
+            }
         }
 
         return $vocabulary->constructs()->writtenIn($this->fragment->analysis->syntax->source->producer(), $schemaKey);

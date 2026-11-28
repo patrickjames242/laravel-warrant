@@ -178,6 +178,8 @@ See [importing rule files](/supplying-rules/imports/).
 - `%s answered with an @import; only rule files, a schema's rules() and the rule provider bring in rule files.`: an import in what a template, a derived condition or a raw condition answers with.
 - `An @import brings in rules, so it cannot come before a condition.`
 - `` A `when` block holding an @import holds only imports. ``
+- ``Condition [%s] is declared by no global schema; a `when` around imports names the conditions of the global schemas only, since what it imports may be for any schema.``
+- ``Schema [%s] declares condition [%s] too, so its own would answer for the global schema's that a `when` around imports names; rename one of them.``
 - ``A .warrant file holds only imports and `for` blocks, so each rule says which schema it is for.``
 - `A rule file brought in by @import has no bindings, since nothing passes it values; [:%s] has none.`
 - `An import path binding must resolve to a string, got %s.`
