@@ -110,10 +110,9 @@ final readonly class CompilationContext
      *   {@see RuleSetCompiler::compile()} settles on the way in; the compiler's own
      *   cross-schema descent passes the derived scope, since only it knows the
      *   frame it is building.
-     * @param ISchemaId|null $writtenIn The schema the text being compiled was
-     *   written in, which its names are resolved from. Null means "not decided
-     *   yet": the compiler settles it from the text's producer where a rule's
-     *   condition starts, and a `check(...)` sets it to the schema it names.
+     * @param ISchemaId|null $writtenIn The schema the names below here are
+     *   resolved from, which a `check(...)` sets to the schema it names. Null
+     *   means each name is resolved from the schema its own text was written in.
      */
     public function __construct(
         public ICompilationUnit $unit,
@@ -205,12 +204,23 @@ final readonly class CompilationContext
     }
 
     /**
-     * Resolve the names below here from $writtenIn, the schema their text was
-     * written in.
+     * Resolve each name below here from the schema its own text was written in,
+     * as a derived condition's body is, whatever `check(...)` it was reached
+     * through.
      */
-    public function withWrittenIn(ISchemaId $writtenIn): self
+    public function withNamesFromTheirText(): self
     {
-        return $this->with(writtenIn: $writtenIn);
+        return new self(
+            unit: $this->unit,
+            queries: $this->queries,
+            userRow: $this->userRow,
+            targeted: $this->targeted,
+            targetModel: $this->targetModel,
+            checkContext: $this->checkContext,
+            negate: $this->negate,
+            callStack: $this->callStack,
+            aliases: $this->aliases,
+        );
     }
 
     /**

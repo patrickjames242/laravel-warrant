@@ -25,7 +25,6 @@ use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Resolution\FoundUserRelation;
-use Warrant\DSL\Resolution\KeyedSchemaId;
 use Warrant\DSL\Validation\LanguageRuleMessages;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Conditions\UserRow;
@@ -113,11 +112,11 @@ trait ResolvesHopTargets
 
     /**
      * The user relation a `their` handle names, looked up from the schema the
-     * text being compiled was written in, as a condition's name is.
+     * handle's text was written in, as a condition's name is.
      */
     private function userRelation(UserRelationHandleNode $handle, CompilationContext $ctx): FoundUserRelation
     {
-        $writtenIn = $ctx->writtenIn ?? new KeyedSchemaId($this->schemaKey);
+        $writtenIn = $this->namesWrittenIn($ctx, $handle);
 
         return $this->manager->registry()->constructs()->userRelation($handle->relation->name, $writtenIn)
             ?? throw new InvalidArgumentException(LanguageRuleMessages::unknownUserRelation($writtenIn, $handle->relation->name));

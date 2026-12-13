@@ -42,7 +42,7 @@ trait CompilesDerivedConditions
 
         return $this->expression(
             $node->body,
-            $this->writtenIn($ctx, $node->body)
+            $ctx->withNamesFromTheirText()
                 ->entering(Call::condition($declaredBy, $node->conditionKey->name, $node->parameters))
                 ->withAliases($this->expansionAliases($ctx)),
         );

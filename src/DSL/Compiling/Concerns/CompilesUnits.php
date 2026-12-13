@@ -115,7 +115,7 @@ trait CompilesUnits
 
         foreach ($grants as $grantExpression) {
             $grantGroup->addOr(
-                $grantExpression === null ? true : $this->expression($grantExpression, $this->writtenIn($grantCtx, $grantExpression)),
+                $grantExpression === null ? true : $this->expression($grantExpression, $grantCtx),
             );
         }
 
@@ -126,7 +126,7 @@ trait CompilesUnits
         $denyCtx = $ctx->negated();
 
         foreach ($denies as $denyExpression) {
-            $abilityNode->addAnd($this->expression($denyExpression, $this->writtenIn($denyCtx, $denyExpression)));
+            $abilityNode->addAnd($this->expression($denyExpression, $denyCtx));
         }
 
         return $abilityNode;
@@ -152,10 +152,9 @@ trait CompilesUnits
         }
 
         /* A check(...) predicate arrives already told which schema its names
-           are written for; any other condition is settled from its text. */
-        return $conditionNode->addAnd(
-            $this->expression($unit->condition, $ctx->writtenIn === null ? $this->writtenIn($ctx, $unit->condition) : $ctx),
-        );
+           are written for; any other condition's names are settled from their
+           own text. */
+        return $conditionNode->addAnd($this->expression($unit->condition, $ctx));
     }
 
     /**

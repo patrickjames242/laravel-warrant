@@ -24,9 +24,12 @@ use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\ExpandedSyntax;
 use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
+use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\MissingExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
+use Warrant\DSL\Resolution\ISchemaId;
+use Warrant\DSL\Resolution\KeyedSchemaId;
 use Warrant\Facades\Warrant;
 use Warrant\Schema\Context\ContextPolicy;
 use Warrant\Schema\Types\Interfaces\IAbilitySchema;
@@ -133,12 +136,20 @@ final class RuleSetCompiler
     }
 
     /**
-     * $ctx with its names resolved from the schema $expression's text was written
-     * in: the global whose method answered with the text, or this schema.
+     * The schema the name $node holds is looked up from: the one a `check(...)`
+     * around it names, or else the schema $node's own text was written in, the
+     * global whose method answered with it or this schema.
+     *
+     * Each name is settled from its own text rather than once for a whole
+     * expression, because expansion splices text from different places into one
+     * tree: a `when` block ands its condition, written for this schema, with the
+     * rules of a global's template it includes.
      */
-    private function writtenIn(CompilationContext $ctx, IBooleanExpressionNode $expression): CompilationContext
+    private function namesWrittenIn(CompilationContext $ctx, INode $node): ISchemaId
     {
-        return $ctx->withWrittenIn(Warrant::registry()->constructs()->writtenIn($expression->location->source->producer(), $this->schemaKey));
+        return $ctx->writtenIn
+            ?? Warrant::registry()->constructs()->writtenIn($node->location->source->producer(), $this->schemaKey)
+            ?? new KeyedSchemaId($this->schemaKey);
     }
 
     /**

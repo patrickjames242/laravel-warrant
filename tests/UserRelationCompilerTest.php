@@ -19,10 +19,13 @@ use Warrant\Rules\IRuleProvider;
 use Warrant\Rules\RuleProviderContext;
 use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Conditions\Derived\DerivedCondition;
+use Warrant\Schema\Conditions\Global\GlobalCondition;
+use Warrant\Schema\Conditions\Global\GlobalConditionContext;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\UserRelation;
 use Warrant\Schema\Relations\UserRelationContext;
+use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
@@ -301,6 +304,35 @@ it('follows a user relation to the target\'s rules when asking whether an abilit
     expect(Warrant::guard(urcUser(1))->forSchema(UrcDocSchema::class)->reachabilityOf('edit'))->toBe(Reachability::NEVER);
 });
 
+// -- text a global schema answers with ------------------------------------------
+
+it('follows a global template\'s relation, not the including schema\'s of the same name, inside a when block too', function (string $rules) {
+    bindUrcRules([
+        'urc_docs' => $rules,
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    /* The global home_team is the teams the user manages; the docs one is the
+       user's own team. User 2 manages team 4, which is active, and is on team 3,
+       which is archived. */
+    expect(urcDocIds(2))->toBe([10, 11])
+        ->and(urcDocIds(3))->toBe([]);
+})->with([
+    'included' => '@include via_global_home for view',
+    'included in a when block' => 'when everyone { @include via_global_home for view }',
+    'included in an otherwise' => 'when no_one { they can edit } otherwise { @include via_global_home for view }',
+]);
+
+it('resolves a global template\'s condition among the globals, not the including schema, inside a when block too', function (string $rules) {
+    bindUrcRules(['urc_docs' => $rules]);
+
+    expect(urcDocIds(1))->toBe([10, 11])
+        ->and(urcDocIds(3))->toBe([]);
+})->with([
+    'included' => '@include with_a_team for view',
+    'included in a when block' => 'when everyone { @include with_a_team for view }',
+]);
+
 // -- what is refused ----------------------------------------------------------
 
 it('refuses a user relation that narrows nothing', function () {
@@ -394,6 +426,7 @@ class UrcTeamSchema extends ModelSchema
     {
         return $c->query->where($c->column('manager_id'), $managerId);
     }
+
 }
 
 class UrcDocSchema extends ModelSchema
@@ -416,6 +449,13 @@ class UrcDocSchema extends ModelSchema
     public function everything(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
+    }
+
+    /** Named like the global's condition, and never true. */
+    #[RowCondition]
+    public function hasATeam(RowConditionContext $c): BuilderContract
+    {
+        return $c->query->where($c->column('id'), '<', 0);
     }
 }
 
@@ -449,5 +489,42 @@ class UrcGlobalSchema extends GlobalSchema
     public function onAnActiveTeam(): string
     {
         return 'check(is_active for their managed_teams)';
+    }
+
+    /** Named like the docs schema's relation, which is the user's own team. */
+    #[UserRelation(UrcTeamSchema::class, key: 'home_team')]
+    public function teamsManaged(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('manager_id'), $c->userColumn('id'));
+    }
+
+    #[GlobalCondition]
+    public function hasATeam(GlobalConditionContext $c): BuilderContract
+    {
+        return $c->query->whereNotNull($c->userColumn('team_id'));
+    }
+
+    #[GlobalCondition]
+    public function everyone(GlobalConditionContext $c): bool
+    {
+        return true;
+    }
+
+    #[GlobalCondition]
+    public function noOne(GlobalConditionContext $c): bool
+    {
+        return false;
+    }
+
+    #[RuleTemplate]
+    public function viaGlobalHome(): string
+    {
+        return 'if check(is_active for their home_team) they can';
+    }
+
+    #[RuleTemplate]
+    public function withATeam(): string
+    {
+        return 'if has_a_team they can';
     }
 }
