@@ -10,16 +10,18 @@ const METHOD_AFTER_ATTRIBUTE = /^[^;{}]*?\bfunction\s+&?\s*([A-Za-z_]\w*)\s*\(/
 export const REACH = 600
 
 /** The relation attributes, by the full names a `use` imports them by. */
-const RELATION_ATTRIBUTES = ['warrant\\schema\\relations\\rowrelation', 'warrant\\schema\\relations\\userrelation']
+const RELATION_ATTRIBUTES = ['RowRelationToOne', 'RowRelationToMany', 'UserRelationToOne', 'UserRelationToMany']
+  .map((name) => `warrant\\schema\\relations\\${name.toLowerCase()}`)
 
 /**
  * The method whose attribute is given the string between `start`, its opening
  * quote, and `end`, just past its closing quote, as its key; undefined when the
  * string is no attribute's key.
  *
- * A key is an attribute's first argument, or its `key:`. A `#[RowRelation]` or
- * `#[UserRelation]` names its schema first, so its key by position is the second
- * argument, after the `::class`.
+ * A key is an attribute's first argument, or its `key:`. A row or user relation's
+ * attribute, such as `#[RowRelationToOne]` or `#[UserRelationToMany]`, names its
+ * schema first, so its key by position is the second argument, after the
+ * `::class`.
  */
 export function keyedMethod(text: string, start: number, end: number): string | undefined {
   const before = text.slice(Math.max(0, start - REACH), start)
@@ -37,12 +39,12 @@ export function keyedMethod(text: string, start: number, end: number): string | 
 }
 
 /**
- * The names `text` may write a `#[RowRelation]` or `#[UserRelation]` by, as a
- * pattern's alternatives: their own, and any alias a `use` gives either, in a
- * `use` of one class, of several, or of a group in braces.
+ * The names `text` may write a row or user relation's attribute by, as a
+ * pattern's alternatives: their own, and any alias a `use` gives one, in a `use`
+ * of one class, of several, or of a group in braces.
  */
 export function relationAttributeNames(text: string): string {
-  const names = ['RowRelation', 'UserRelation']
+  const names = ['RowRelationToOne', 'RowRelationToMany', 'UserRelationToOne', 'UserRelationToMany']
 
   for (const statement of text.matchAll(/\buse\s+([^;{]*)(?:\{([^}]*)\})?\s*;/g)) {
     const group = statement.at(2)

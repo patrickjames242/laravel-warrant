@@ -28,8 +28,12 @@ namespace Warrant\Schema\RuleTemplates {
     #[\Attribute] class RuleTemplate {}
 }
 namespace Warrant\Schema\Relations {
-    #[\Attribute] class RowRelation {}
-    #[\Attribute] class UserRelation {}
+    abstract class RowRelation {}
+    #[\Attribute] final class RowRelationToOne extends RowRelation {}
+    #[\Attribute] final class RowRelationToMany extends RowRelation {}
+    abstract class UserRelation {}
+    #[\Attribute] final class UserRelationToOne extends UserRelation {}
+    #[\Attribute] final class UserRelationToMany extends UserRelation {}
 }
 namespace Warrant\Schema\Constants {
     #[\Attribute] class Constant {}

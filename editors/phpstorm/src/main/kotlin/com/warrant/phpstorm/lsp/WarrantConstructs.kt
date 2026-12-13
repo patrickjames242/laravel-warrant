@@ -77,14 +77,20 @@ object WarrantConstructs {
 
     private const val TEMPLATE_ATTRIBUTE = "\\Warrant\\Schema\\RuleTemplates\\RuleTemplate"
 
-    /** Names its schema first, so its key by position is its second argument. */
-    private const val ROW_RELATION_ATTRIBUTE = "\\Warrant\\Schema\\Relations\\RowRelation"
+    /** Each names its schema first, so its key by position is its second argument. */
+    private val ROW_RELATION_ATTRIBUTES = setOf(
+        "\\Warrant\\Schema\\Relations\\RowRelationToOne",
+        "\\Warrant\\Schema\\Relations\\RowRelationToMany",
+    )
 
-    /** Names its schema first, so its key by position is its second argument. */
-    private const val USER_RELATION_ATTRIBUTE = "\\Warrant\\Schema\\Relations\\UserRelation"
+    /** Each names its schema first, so its key by position is its second argument. */
+    private val USER_RELATION_ATTRIBUTES = setOf(
+        "\\Warrant\\Schema\\Relations\\UserRelationToOne",
+        "\\Warrant\\Schema\\Relations\\UserRelationToMany",
+    )
 
     /** The attributes that name their schema before their key. */
-    private val RELATION_ATTRIBUTES = setOf(ROW_RELATION_ATTRIBUTE, USER_RELATION_ATTRIBUTE)
+    private val RELATION_ATTRIBUTES = ROW_RELATION_ATTRIBUTES + USER_RELATION_ATTRIBUTES
 
     /** What every schema class implements. */
     private const val SCHEMA_INTERFACE = "\\Warrant\\Schema\\Types\\Interfaces\\ISchema"
@@ -167,8 +173,8 @@ object WarrantConstructs {
     fun kindOf(method: Method): WarrantKind? = when {
         method.attributes.any { it.fqn in CONDITION_ATTRIBUTES } -> WarrantKind.CONDITION
         method.attributes.any { it.fqn == TEMPLATE_ATTRIBUTE } -> WarrantKind.TEMPLATE
-        method.attributes.any { it.fqn == ROW_RELATION_ATTRIBUTE } -> WarrantKind.ROW_RELATION
-        method.attributes.any { it.fqn == USER_RELATION_ATTRIBUTE } -> WarrantKind.USER_RELATION
+        method.attributes.any { it.fqn in ROW_RELATION_ATTRIBUTES } -> WarrantKind.ROW_RELATION
+        method.attributes.any { it.fqn in USER_RELATION_ATTRIBUTES } -> WarrantKind.USER_RELATION
         else -> null
     }
 

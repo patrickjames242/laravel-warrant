@@ -328,20 +328,21 @@ class WarrantRenameTest : BasePlatformTestCase() {
         <?php
         namespace App;
 
-        use Warrant\Schema\Relations\RowRelation;
+        use Warrant\Schema\Relations\RowRelationToMany;
+        use Warrant\Schema\Relations\RowRelationToOne;
 
         class FolderSchema
         {
-            #[RowRelation(DocumentSchema::class, 'contents')]
+            #[RowRelationToMany(DocumentSchema::class, 'contents')]
             public function documents(${'$'}c) {}
 
-            #[RowRelation(FolderSchema::class)]
+            #[RowRelationToOne(FolderSchema::class)]
             public function parentFolder(${'$'}c) {}
 
             public function rules(): string
             {
                 return <<<'WARRANT'
-                    if can(view for its contents) they can share
+                    if can(view for any of its contents) they can share
                     if can(share for its parent_folder) they can share
                     WARRANT;
             }
@@ -363,9 +364,9 @@ class WarrantRenameTest : BasePlatformTestCase() {
         myFixture.renameElement(element<StringLiteralExpression>(file) { it.contents == "contents" }, "files")
 
         val text = text(file)
-        assertTrue(text.contains("#[RowRelation(DocumentSchema::class, 'files')]"))
+        assertTrue(text.contains("#[RowRelationToMany(DocumentSchema::class, 'files')]"))
         assertTrue(text.contains("public function documents("))
-        assertTrue(text.contains("if can(view for its files) they can share"))
+        assertTrue(text.contains("if can(view for any of its files) they can share"))
     }
 
     fun testRenamingARowRelationMethodRenamesItsUsesInSnakeCase() {
@@ -385,17 +386,17 @@ class WarrantRenameTest : BasePlatformTestCase() {
             <?php
             namespace App;
 
-            use Warrant\Schema\Relations\UserRelation;
+            use Warrant\Schema\Relations\UserRelationToMany;
 
             class SettingsSchema
             {
-                #[UserRelation(FolderSchema::class, 'own_folders')]
+                #[UserRelationToMany(FolderSchema::class, 'own_folders')]
                 public function createdFolders(${'$'}c) {}
 
                 public function rules(): string
                 {
                     return <<<'WARRANT'
-                        if can(view for their own_folders) they can manage
+                        if can(view for any of their own_folders) they can manage
                         WARRANT;
                 }
             }
@@ -407,8 +408,8 @@ class WarrantRenameTest : BasePlatformTestCase() {
         myFixture.renameElement(element<StringLiteralExpression>(file) { it.contents == "own_folders" }, "made_folders")
 
         val text = text(file)
-        assertTrue(text.contains("#[UserRelation(FolderSchema::class, 'made_folders')]"))
+        assertTrue(text.contains("#[UserRelationToMany(FolderSchema::class, 'made_folders')]"))
         assertTrue(text.contains("public function createdFolders("))
-        assertTrue(text.contains("if can(view for their made_folders) they can manage"))
+        assertTrue(text.contains("if can(view for any of their made_folders) they can manage"))
     }
 }

@@ -8,7 +8,8 @@
   `#[Constant]` declaration in PHP. A constant is not renamed with its uses.
 - Highlight `their <relation>` in rule text. Rename a user relation with its
   uses in rule text, and find its usages, from its method or from the key its
-  `#[UserRelation]` gives it.
+  `#[UserRelationToOne]` or `#[UserRelationToMany]` gives it, as it does from
+  a `#[RowRelationToOne]` or `#[RowRelationToMany]`.
 
 ## 0.15.0
 
