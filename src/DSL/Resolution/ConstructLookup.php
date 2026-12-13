@@ -177,6 +177,49 @@ final class ConstructLookup
     }
 
     /**
+     * The user relation `their $name` names in text written in $writtenIn, with
+     * the key of the schema its rows are in, or null when no schema the text can
+     * see declares one.
+     *
+     * It is looked up as a condition is: a relation starts from the user, not from
+     * a row, so a global schema may declare one and any rule may follow it.
+     */
+    public function userRelation(string $name, ISchemaId $writtenIn): ?FoundUserRelation
+    {
+        foreach ($this->searchForConstruct($writtenIn) as [$id, $vocabulary]) {
+            $definition = $vocabulary->userRelation($name);
+
+            if ($definition !== null) {
+                return new FoundUserRelation(
+                    $definition,
+                    $id,
+                    $vocabulary->schemaClass,
+                    $this->catalog->keyOf($definition->targetSchemaClass),
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Every user relation a `their` written in $writtenIn could name, in the
+     * order they are looked up in.
+     *
+     * @return list<string>
+     */
+    public function userRelationKeysFrom(ISchemaId $writtenIn): array
+    {
+        $keys = [];
+
+        foreach ($this->searchForConstruct($writtenIn) as [, $vocabulary]) {
+            array_push($keys, ...$vocabulary->userRelationKeys());
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
      * The schema the text $producer answered with was written in: the global
      * schema whose method answered, when one did, and otherwise $schemaKey, the
      * keyed schema the text's rules are for. Null when neither is known.
@@ -240,15 +283,16 @@ final class ConstructLookup
     }
 
     /**
-     * Every condition, rule template or constant name declared by more than one
-     * global schema, each naming the global listed first that declares it and
-     * one listed after it. Reading it reads every global's vocabulary.
+     * Every condition, rule template, constant or user relation name declared by
+     * more than one global schema, each naming the global listed first that
+     * declares it and one listed after it. Reading it reads every global's
+     * vocabulary.
      *
      * @return list<DuplicateGlobalName>
      */
     public function duplicateGlobalNames(): array
     {
-        $declaredBy = ['condition' => [], 'rule template' => [], 'constant' => []];
+        $declaredBy = ['condition' => [], 'rule template' => [], 'constant' => [], 'user relation' => []];
         $duplicates = [];
 
         foreach ($this->catalog->globalClasses() as $class) {
@@ -258,6 +302,7 @@ final class ConstructLookup
                 'condition' => $vocabulary->conditionKeys(),
                 'rule template' => $vocabulary->ruleTemplateKeys(),
                 'constant' => $vocabulary->constantNames(),
+                'user relation' => $vocabulary->userRelationKeys(),
             ];
 
             foreach ($namesByKind as $kind => $names) {

@@ -8,6 +8,7 @@ use ReflectionClass;
 use ReflectionMethod;
 use Warrant\Schema\Abilities\IDeclaresAbility;
 use Warrant\Schema\Abilities\IProvidesAbilities;
+use Warrant\Schema\Conditions\ConditionDefinition;
 use Warrant\Schema\Conditions\Derived\ReflectsDerivedConditions;
 use Warrant\Schema\Constants\ReflectsConstants;
 use Warrant\Schema\Conditions\Global\ReflectsGlobalConditions;
@@ -16,13 +17,14 @@ use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Context\IProvidesContext;
 use Warrant\Schema\Context\RequiredContext;
 use Warrant\Schema\Relations\IProvidesRowRelations;
+use Warrant\Schema\Relations\ReflectsUserRelations;
 use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\RuleTemplates\ReflectsRuleTemplates;
 use Warrant\Schema\Types\Interfaces\ISchema;
 
 /**
- * What every schema shares: rule templates, constants, global conditions and
- * derived conditions, each read from the class's attributes.
+ * What every schema shares: rule templates, constants, global conditions,
+ * derived conditions and user relations, each read from the class's attributes.
  *
  * Nothing extends this directly. A schema extends {@see GlobalSchema},
  * {@see RowlessSchema}, {@see ModelSchema} or {@see QuerySchema}.
@@ -38,6 +40,7 @@ abstract class Schema implements ISchema
     use ReflectsDerivedConditions;
     use ReflectsGlobalConditions;
     use ReflectsRuleTemplates;
+    use ReflectsUserRelations;
 
     /**
      * @var array<class-string, true>
@@ -63,6 +66,28 @@ abstract class Schema implements ISchema
         $this->conditions();
         $this->ruleTemplates();
         $this->constants();
+        $this->userRelations();
+        $this->refuseUserRelationNamedLikeACondition();
+    }
+
+    /**
+     * Rule text writes a condition after `if` and a user relation after `their`,
+     * but a name still means one thing on a schema, so a reader never has to work
+     * out which of the two a name stands for.
+     */
+    private function refuseUserRelationNamedLikeACondition(): void
+    {
+        $conditionKeys = array_map(static fn (ConditionDefinition $condition): string => $condition->key, $this->conditions());
+
+        foreach ($this->userRelations() as $relation) {
+            if (in_array($relation->key, $conditionKeys, true)) {
+                throw new InvalidArgumentException(sprintf(
+                    'Schema [%s] declares [%s] as both a condition and a user relation; give them different names.',
+                    static::class,
+                    $relation->key,
+                ));
+            }
+        }
     }
 
     /**
