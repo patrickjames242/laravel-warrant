@@ -85,4 +85,13 @@ class DocumentSchema extends BaseSchema
     {
         return $c->relatedQuery;
     }
+
+    /**
+     * The folders the user created.
+     */
+    #[\Warrant\Schema\Relations\UserRelation(FolderSchema::class, 'own_folders')]
+    public function createdFolders(\Warrant\Schema\Relations\UserRelationContext $c): mixed
+    {
+        return $c->relatedQuery;
+    }
 }

@@ -9,9 +9,9 @@ use Warrant\LanguageServer\Protocol\RequestFailed;
 use Warrant\LanguageServer\Workspace;
 
 /**
- * Renaming a condition, template or row relation with its uses in rule text,
- * and a frame name with each place it is written, for an editor's standard
- * rename request.
+ * Renaming a condition, template, row relation or user relation with its uses
+ * in rule text, and a frame name with each place it is written, for an
+ * editor's standard rename request.
  *
  * A rename starts from a name in rule text, from the key given to a
  * condition's or template's attribute, or from a frame name. A method's own

@@ -7,7 +7,7 @@ use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Workspace;
 
 /**
- * A count of its uses in rule text above each condition, template, row
+ * A count of its uses in rule text above each condition, template, row or user
  * relation, ability, constant and schema a PHP file declares, for an editor's
  * standard code lens request. Choosing a count lists the uses, through the
  * `editor.action.showReferences` command editors know.

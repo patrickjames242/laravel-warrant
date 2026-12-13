@@ -20,6 +20,7 @@ use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\ISchemaCatalog;
@@ -170,12 +171,14 @@ final readonly class CursorContext
         foreach ($node->children() as $child) {
             $childScope = $scope;
 
-            /* An `its` handle's rows go by the relation's name in the predicate,
-               unless an alias names them. */
+            /* An `its` or a `their` handle's rows go by the relation's name in the
+               predicate, unless an alias names them. */
             if ($node instanceof CrossSchemaConditionNode && $child === $node->predicate) {
                 $key = $targetOf($node, $scope->schemaKey);
                 $frameName = $node->alias?->name
-                    ?? ($node->handle instanceof RowRelationHandleNode ? $node->handle->relation->name : null);
+                    ?? ($node->handle instanceof RowRelationHandleNode || $node->handle instanceof UserRelationHandleNode
+                        ? $node->handle->relation->name
+                        : null);
                 $childScope = $scope->enteringPredicate($key, $frameName, $key !== null && $hasRows($key));
             }
 
@@ -217,7 +220,9 @@ final readonly class CursorContext
             $holder instanceof CrossSchemaCanNode && $name === $holder->ability
                 => [SlotKind::Ability, $written, $targetOf($holder, $here) ?? $here],
             $holder instanceof RowRelationHandleNode && $name === $holder->relation
-                => [SlotKind::Relation, $written, $here],
+                => [SlotKind::RowRelation, $written, $here],
+            $holder instanceof UserRelationHandleNode && $name === $holder->relation
+                => [SlotKind::UserRelation, $written, $here],
             ($holder instanceof CanClauseNode || $holder instanceof CannotClauseNode
                 || $holder instanceof AbilityBlockNode || $holder instanceof IncludeInvocationNode)
                 && in_array($name, $holder->abilities, true)
@@ -246,9 +251,10 @@ final readonly class CursorContext
 
     /**
      * The schema key a `can(...)` or `check(...)` reaches after its `for`: the key
-     * it names, or the target of the row relation `its` names on $here. Null when
-     * $reference is neither, has no handle, leaves the name out, or names a
-     * relation that cannot be found.
+     * it names, the target of the row relation `its` names on $here, or the
+     * target of the user relation `their` names, looked up from the schema its
+     * text was written in. Null when $reference is none of these, has no handle,
+     * leaves the name out, or names a relation that cannot be found.
      *
      * @param string|null $here The schema the rules around $reference are about.
      */
@@ -260,6 +266,14 @@ final readonly class CursorContext
             return $here === null || $handle->relation->name === INode::MISSING_NAME
                 ? null
                 : $catalog?->constructs()->rowRelation($handle->relation->name, $here)?->targetKey;
+        }
+
+        if ($handle instanceof UserRelationHandleNode) {
+            $writtenIn = $catalog?->constructs()->writtenIn($handle->location->source->producer(), $here);
+
+            return $writtenIn === null || $handle->relation->name === INode::MISSING_NAME
+                ? null
+                : $catalog->constructs()->userRelation($handle->relation->name, $writtenIn)?->targetKey;
         }
 
         if (! $handle instanceof SchemaHandleNode || $handle->schemaKey->name === INode::MISSING_NAME) {

@@ -12,6 +12,7 @@ use Warrant\LanguageServer\Vocabulary\Declaration;
 use Warrant\LanguageServer\Vocabulary\IndexedSchema;
 use Warrant\LanguageServer\Workspace;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationDefinition;
 
 /**
  * What the editor offers to type at the cursor in rule text.
@@ -167,7 +168,8 @@ final class Completion
                 => $this->constantsDeclaredBy($this->before[count($this->before) - 2]->lexeme),
             $p1 === TokenType::AS, $p1 === TokenType::DOT, $p1 === TokenType::BECAUSE, $p1 === TokenType::OTHERWISE => [],
             $p1 === TokenType::FOR => $this->afterFor(),
-            $p1 === TokenType::ITS => $this->relations(),
+            $p1 === TokenType::ITS => $this->rowRelations(),
+            $p1 === TokenType::THEIR => $this->userRelations(),
             $p1 === TokenType::ANY, $p1 === TokenType::ALL => [['of', self::KIND_KEYWORD, 'the rows the handle reaches', 'of ']],
             $p1 === TokenType::OF => $this->handleStart(rowsOnly: true),
             $p1 === TokenType::WITH => $this->contextKeys($this->handleSchema()),
@@ -323,18 +325,22 @@ final class Completion
 
     /**
      * What a handle's target starts with: `its`, when the schema the rules are
-     * about declares a row relation, then the schemas. After a quantifier only a
+     * about declares a row relation, and `their`, when a schema the text can see
+     * declares a user relation, then the schemas. After a quantifier only a
      * schema with rows can follow, since a quantifier counts rows.
      *
      * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
      */
     private function handleStart(bool $rowsOnly): array
     {
-        $its = ($this->schema($this->scopeSchemaKey)?->relations ?? []) !== []
+        $its = ($this->schema($this->scopeSchemaKey)?->rowRelations ?? []) !== []
             ? [['its', self::KIND_KEYWORD, 'the rows a row relation of this schema reaches', 'its ']]
             : [];
+        $their = $this->userRelations() !== []
+            ? [['their', self::KIND_KEYWORD, 'the rows a user relation reaches from the user', 'their ']]
+            : [];
 
-        return [...$its, ...$this->schemas($rowsOnly)];
+        return [...$its, ...$their, ...$this->schemas($rowsOnly)];
     }
 
     /**
@@ -343,7 +349,7 @@ final class Completion
      *
      * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
      */
-    private function relations(): array
+    private function rowRelations(): array
     {
         return array_values(array_map(
             static fn (Declaration $relation): array => [
@@ -351,8 +357,34 @@ final class Completion
                 self::KIND_PROPERTY,
                 $relation->definition instanceof RowRelationDefinition ? $relation->definition->targetSchemaClass : '',
             ],
-            $this->schema($this->scopeSchemaKey)?->relations ?? [],
+            $this->schema($this->scopeSchemaKey)?->rowRelations ?? [],
         ));
+    }
+
+    /**
+     * After `their`: the user relations the text at the cursor can see, as
+     * {@see conditions()} finds conditions, each with the schema it reaches.
+     *
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     */
+    private function userRelations(): array
+    {
+        $items = [];
+
+        foreach ($this->searched($this->writtenIn) as $schema) {
+            foreach ($schema->userRelations as $name => $declaration) {
+                $items[(string) $name] ??= [
+                    (string) $name,
+                    self::KIND_PROPERTY,
+                    self::detail(
+                        $declaration->definition instanceof UserRelationDefinition ? $declaration->definition->targetSchemaClass : '',
+                        $schema,
+                    ),
+                ];
+            }
+        }
+
+        return array_values($items);
     }
 
     /**
@@ -615,8 +647,9 @@ final class Completion
 
     /**
      * The schema the handle starting at $tokens[$start] reaches, past any
-     * quantifier: the schema it names, or the target of the row relation after
-     * `its`. Null when neither is written there, or the relation cannot be found.
+     * quantifier: the schema it names, or the target of the relation after `its`
+     * or `their`. Null when none is written there, or the relation cannot be
+     * found.
      *
      * @param list<Token> $tokens
      */
@@ -629,15 +662,20 @@ final class Completion
 
         $first = $tokens[$start] ?? null;
 
-        if ($first?->type !== TokenType::ITS) {
+        if ($first?->type !== TokenType::ITS && $first?->type !== TokenType::THEIR) {
             return $first?->type === TokenType::IDENTIFIER ? $first->lexeme : null;
         }
 
         $relation = $tokens[$start + 1] ?? null;
+        $constructs = $this->workspace->catalog()?->constructs();
 
-        return $relation?->type !== TokenType::IDENTIFIER || $this->scopeSchemaKey === null
-            ? null
-            : $this->workspace->catalog()?->constructs()->rowRelation($relation->lexeme, $this->scopeSchemaKey)?->targetKey;
+        if ($relation?->type !== TokenType::IDENTIFIER) {
+            return null;
+        }
+
+        return $first->type === TokenType::ITS
+            ? ($this->scopeSchemaKey === null ? null : $constructs?->rowRelation($relation->lexeme, $this->scopeSchemaKey)?->targetKey)
+            : ($this->writtenIn === null ? null : $constructs?->userRelation($relation->lexeme, $this->writtenIn)?->targetKey);
     }
 
     /**

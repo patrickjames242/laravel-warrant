@@ -103,6 +103,17 @@ it('colours schemas, relations and frames as types, columns as properties and co
     ]);
 });
 
+it('colours their as a keyword and the user relation after it as a type', function () {
+    $text = "<?php\nwarrant('if can(view for their own_folders) they can view');\n";
+    [$workspace, $document] = openInFixture('app/Schemas/DocumentSchema.php', $text);
+
+    expect(array_slice(decodeTokens(SemanticTokens::of($workspace, $document, ruleText: true), $text), 3, 3))->toBe([
+        '1:21 for keyword',
+        '1:25 their keyword',
+        '1:31 own_folders type',
+    ]);
+});
+
 it('colours a string over several lines one line at a time', function () {
     $text = "<?php\nwarrant(\"if is_owner they cannot edit because 'one\n  two'\");\n";
     [$workspace, $document] = openInFixture('app/Http/Check.php', $text);

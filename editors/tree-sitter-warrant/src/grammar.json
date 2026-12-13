@@ -843,6 +843,23 @@
               "type": "SEQ",
               "members": [
                 {
+                  "type": "STRING",
+                  "value": "their"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "relation",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
                   "type": "FIELD",
                   "name": "schema",
                   "content": {

@@ -31,7 +31,7 @@ final class CodeActions
         foreach ($context['diagnostics'] ?? [] as $diagnostic) {
             $code = DiagnosticCode::tryFrom((string) ($diagnostic['code'] ?? ''));
 
-            if (! in_array($code, [DiagnosticCode::UnknownSchema, DiagnosticCode::UnknownAbility, DiagnosticCode::UnknownCondition, DiagnosticCode::UnknownTemplate, DiagnosticCode::UnknownRowRelation, DiagnosticCode::UnknownConstant], true)) {
+            if (! in_array($code, [DiagnosticCode::UnknownSchema, DiagnosticCode::UnknownAbility, DiagnosticCode::UnknownCondition, DiagnosticCode::UnknownTemplate, DiagnosticCode::UnknownRowRelation, DiagnosticCode::UnknownUserRelation, DiagnosticCode::UnknownConstant], true)) {
                 continue;
             }
 
@@ -84,14 +84,18 @@ final class CodeActions
             return [];
         }
 
-        /* A condition or template may be any the text's names are looked up in:
-           its own schema's, and the global schemas'. */
-        if ($context->slot === SlotKind::Condition || $context->slot === SlotKind::Template) {
+        /* A condition, template or user relation may be any the text's names are
+           looked up in: its own schema's, and the global schemas'. */
+        if (in_array($context->slot, [SlotKind::Condition, SlotKind::Template, SlotKind::UserRelation], true)) {
             $writtenIn = $located->writtenIn($vocabulary, $context->nameSchemaKey);
             $names = [];
 
             foreach ($writtenIn === null ? [] : $vocabulary->searchedFrom($writtenIn) as $schema) {
-                array_push($names, ...array_keys($context->slot === SlotKind::Condition ? $schema->conditions : $schema->templates));
+                array_push($names, ...array_keys(match ($context->slot) {
+                    SlotKind::Condition => $schema->conditions,
+                    SlotKind::Template => $schema->templates,
+                    default => $schema->userRelations,
+                }));
             }
 
             return array_values(array_unique(array_map('strval', $names)));
@@ -118,7 +122,7 @@ final class CodeActions
 
         return match (true) {
             $schema !== null && $context->slot === SlotKind::Ability => array_map('strval', array_keys($schema->abilities)),
-            $schema !== null && $context->slot === SlotKind::Relation => array_map('strval', array_keys($schema->relations)),
+            $schema !== null && $context->slot === SlotKind::RowRelation => array_map('strval', array_keys($schema->rowRelations)),
             default => [],
         };
     }

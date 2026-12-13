@@ -7,6 +7,7 @@ use Warrant\Schema\Conditions\ConditionDefinition;
 use Warrant\Schema\Conditions\ConditionKind;
 use Warrant\Schema\Constants\ConstantDefinition;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationDefinition;
 use Warrant\Schema\RuleTemplates\RuleTemplateDefinition;
 use Warrant\Schema\Vocabulary;
 
@@ -43,8 +44,9 @@ final readonly class IndexedSchema
      * @param array<string, Declaration> $templates By key.
      * @param list<string> $requiredContextKeys The context keys every check
      *   against the schema must carry.
-     * @param array<string, Declaration> $relations Row relations, by key.
+     * @param array<string, Declaration> $rowRelations Row relations, by key.
      * @param array<string, Declaration> $constants The `#[Constant]`s, by name.
+     * @param array<string, Declaration> $userRelations User relations, by key.
      */
     public function __construct(
         public ?string $key,
@@ -59,8 +61,9 @@ final readonly class IndexedSchema
         public array $conditions = [],
         public array $templates = [],
         public array $requiredContextKeys = [],
-        public array $relations = [],
+        public array $rowRelations = [],
         public array $constants = [],
+        public array $userRelations = [],
     ) {
         $definitions = static fn (array $declarations, string $type): array => array_values(array_filter(
             array_map(static fn (Declaration $declaration): mixed => $declaration->definition, $declarations),
@@ -73,8 +76,9 @@ final readonly class IndexedSchema
             $definitions($conditions, ConditionDefinition::class),
             $definitions($templates, RuleTemplateDefinition::class),
             $hasRows ? new ConditionDefinition('matchKey', 'matchKey', ConditionKind::Row, $keyArgumentCount) : null,
-            $definitions($relations, RowRelationDefinition::class),
+            $definitions($rowRelations, RowRelationDefinition::class),
             $definitions($constants, ConstantDefinition::class),
+            $definitions($userRelations, UserRelationDefinition::class),
         );
     }
 
@@ -128,8 +132,9 @@ final readonly class IndexedSchema
             $fill($this->conditions, $other->conditions),
             $fill($this->templates, $other->templates),
             $this->requiredContextKeys,
-            $fill($this->relations, $other->relations),
+            $fill($this->rowRelations, $other->rowRelations),
             $fill($this->constants, $other->constants),
+            $fill($this->userRelations, $other->userRelations),
         );
     }
 }

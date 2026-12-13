@@ -23,6 +23,8 @@ use Warrant\Schema\Constants\ConstantName;
 use Warrant\Schema\Context\RequiredContext;
 use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelation;
+use Warrant\Schema\Relations\UserRelationDefinition;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\RuleTemplates\RuleTemplateContext;
 use Warrant\Schema\RuleTemplates\RuleTemplateDefinition;
@@ -286,14 +288,17 @@ final class StaticSchemaScanner
 
         $conditions = [];
         $templates = [];
-        $relations = [];
+        $rowRelations = [];
+        $userRelations = [];
 
         foreach ($methods as [$owner, $method]) {
             if (! $method->isPublic || $method->isStatic) {
                 continue;
             }
 
-            $relation = $method->attribute([RowRelation::class]);
+            $rowRelation = $method->attribute([RowRelation::class]);
+            $userRelation = $rowRelation === null ? $method->attribute([UserRelation::class]) : null;
+            $relation = $rowRelation ?? $userRelation;
             $target = $relation === null ? null : $this->argumentOf($owner, $relation, 'schema', 0);
 
             /* The schema comes first, so a key given by position is the second
@@ -305,14 +310,22 @@ final class StaticSchemaScanner
                     continue;
                 }
 
-                $relations[$relationKey] = new Declaration(
+                $declaration = new Declaration(
                     $relationKey,
-                    new RowRelationDefinition($relationKey, $method->name, $target),
+                    $rowRelation !== null
+                        ? new RowRelationDefinition($relationKey, $method->name, $target)
+                        : new UserRelationDefinition($relationKey, $method->name, $target),
                     $owner->file,
                     $method->line,
                     self::summary($method->docComment),
                     member: $method->name,
                 );
+
+                if ($rowRelation !== null) {
+                    $rowRelations[$relationKey] = $declaration;
+                } else {
+                    $userRelations[$relationKey] = $declaration;
+                }
 
                 continue;
             }
@@ -418,10 +431,12 @@ final class StaticSchemaScanner
             $conditions,
             $templates,
             array_values(array_unique($requiredContext)),
-            /* A schema with no rows has no row for a relation to start from, and
-               refuses one when it is constructed. */
-            $type === 'model' || $type === 'query' ? $relations : [],
+            /* A schema with no rows has no row for a row relation to start from,
+               and refuses one when it is constructed. A user relation starts from
+               the user, so every schema may declare one. */
+            $type === 'model' || $type === 'query' ? $rowRelations : [],
             $declaredConstants,
+            $userRelations,
         );
     }
 

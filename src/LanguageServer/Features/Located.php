@@ -85,11 +85,11 @@ final readonly class Located
     }
 
     /**
-     * The condition, template, row relation, constant or ability named at the
-     * position, and the schema that declares it, looked up as validation looks
-     * it up: null when the position is on none of those, or no schema it is
-     * looked up in declares it. A row relation is declared by the schema the
-     * rules are about, never by a global schema, and so is an ability.
+     * The condition, template, row relation, user relation, constant or ability
+     * named at the position, and the schema that declares it, looked up as
+     * validation looks it up: null when the position is on none of those, or no
+     * schema it is looked up in declares it. A row relation is declared by the
+     * schema the rules are about, never by a global schema, and so is an ability.
      *
      * @param VocabularyIndex $vocabulary The schemas known.
      * @return array{0: IndexedSchema, 1: Declaration}|null
@@ -99,8 +99,8 @@ final readonly class Located
         $name = (string) $this->context->name;
         $ownSchema = $this->context->nameSchemaKey === null ? null : $vocabulary->schema($this->context->nameSchemaKey);
 
-        if ($this->context->slot === SlotKind::Relation) {
-            $declaration = $ownSchema?->relations[$name] ?? null;
+        if ($this->context->slot === SlotKind::RowRelation) {
+            $declaration = $ownSchema?->rowRelations[$name] ?? null;
 
             return $ownSchema === null || $declaration === null ? null : [$ownSchema, $declaration];
         }
@@ -122,6 +122,7 @@ final readonly class Located
         $found = match ($this->context->slot) {
             SlotKind::Condition => $lookup->condition($name, $writtenIn),
             SlotKind::Template => $lookup->ruleTemplate($name, $writtenIn),
+            SlotKind::UserRelation => $lookup->userRelation($name, $writtenIn),
             SlotKind::Constant => $prefix !== null ? $lookup->constantDeclaredBy($prefix, $name) : $lookup->constant($name, $writtenIn),
             default => null,
         };
@@ -129,6 +130,7 @@ final readonly class Located
         $declaration = match (true) {
             $found instanceof FoundConstant => $schema?->constants[$name] ?? $schema?->abilities[$name] ?? null,
             $this->context->slot === SlotKind::Condition => $schema?->conditions[$name] ?? null,
+            $this->context->slot === SlotKind::UserRelation => $schema?->userRelations[$name] ?? null,
             default => $schema?->templates[$name] ?? null,
         };
 
@@ -136,8 +138,8 @@ final readonly class Located
     }
 
     /**
-     * The declaration of the condition, template, row relation, constant or
-     * ability named at the position, or null when it is on none of those, or the
+     * The declaration of the condition, template, row relation, user relation,
+     * constant or ability named at the position, or null when it is on none of those, or the
      * name is not declared where it is looked up.
      *
      * @param VocabularyIndex $vocabulary The schemas known.

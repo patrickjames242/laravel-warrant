@@ -13,7 +13,7 @@
 /** Mirror of the lexer's keywords and constants, which a name cannot be. */
 const RESERVED = new Set([
   'if', 'they', 'can', 'cannot', 'because', 'check', 'and', 'or', 'not',
-  'for', 'with', 'as', 'its', 'any', 'all', 'of', 'when', 'otherwise',
+  'for', 'with', 'as', 'its', 'their', 'any', 'all', 'of', 'when', 'otherwise',
   'true', 'false', 'null',
 ])
 

@@ -6,6 +6,7 @@ use Warrant\Schema\Abilities\AbilityDefinition;
 use Warrant\Schema\Conditions\ConditionDefinition;
 use Warrant\Schema\Constants\ConstantDefinition;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationDefinition;
 use Warrant\Schema\RuleTemplates\RuleTemplateDefinition;
 
 /**
@@ -17,8 +18,8 @@ final readonly class Declaration
 {
     /**
      * @param string $name The name rule text uses: an ability, condition,
-     *   template, constant or row relation key.
-     * @param AbilityDefinition|ConditionDefinition|RuleTemplateDefinition|RowRelationDefinition|ConstantDefinition $definition
+     *   template, constant, row relation or user relation key.
+     * @param AbilityDefinition|ConditionDefinition|RuleTemplateDefinition|RowRelationDefinition|UserRelationDefinition|ConstantDefinition $definition
      *   What validation reads for the name.
      * @param string|null $file Absolute path of the file it is declared in, when
      *   known.
@@ -36,7 +37,7 @@ final readonly class Declaration
      */
     public function __construct(
         public string $name,
-        public AbilityDefinition|ConditionDefinition|RuleTemplateDefinition|RowRelationDefinition|ConstantDefinition $definition,
+        public AbilityDefinition|ConditionDefinition|RuleTemplateDefinition|RowRelationDefinition|UserRelationDefinition|ConstantDefinition $definition,
         public ?string $file = null,
         public ?int $line = null,
         public ?string $description = null,

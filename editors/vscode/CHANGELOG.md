@@ -6,6 +6,9 @@
   language server colours a bare constant with semantic tokens.
 - Find the usages of a schema constant across the project's rule text from its
   `#[Constant]` declaration in PHP. A constant is not renamed with its uses.
+- Highlight `their <relation>` in rule text. Rename a user relation with its
+  uses in rule text, and find its usages, from its method or from the key its
+  `#[UserRelation]` gives it.
 
 ## 0.15.0
 

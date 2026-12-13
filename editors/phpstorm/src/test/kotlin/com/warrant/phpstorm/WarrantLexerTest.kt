@@ -40,6 +40,10 @@ class WarrantLexerTest : BasePlatformTestCase() {
         assertEquals(listOf("for", "its"), keywords("for its folder itself"))
     }
 
+    fun testReadsTheirAsAKeywordAndTheirsAsAName() {
+        assertEquals(listOf("for", "their"), keywords("for their team theirs"))
+    }
+
     fun testReadsAnyAllAndOfAsKeywordsAndNamesThatStartWithThemAsNames() {
         assertEquals(listOf("for", "all", "of", "its"), keywords("for all of its folder anyone allowed office"))
     }

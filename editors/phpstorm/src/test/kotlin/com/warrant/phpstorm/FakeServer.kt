@@ -29,6 +29,7 @@ namespace Warrant\Schema\RuleTemplates {
 }
 namespace Warrant\Schema\Relations {
     #[\Attribute] class RowRelation {}
+    #[\Attribute] class UserRelation {}
 }
 namespace Warrant\Schema\Constants {
     #[\Attribute] class Constant {}

@@ -219,7 +219,8 @@ module.exports = grammar({
     ),
 
     // `its <relation>`, following a #[RowRelation] of the schema the rule is
-    // for, or a schema name, optionally row-bound by its selector arguments, one
+    // for, `their <relation>`, following a #[UserRelation] from the user, or a
+    // schema name, optionally row-bound by its selector arguments, one
     // per key column of the schema. Either may name the rows it selects. A schema name without the
     // selector is unbound (no row involved), and an alias needs a row to name.
     // `any of` or `all of` before either says how many of the rows must pass.
@@ -227,6 +228,7 @@ module.exports = grammar({
       optional(seq(field('quantifier', choice('any', 'all')), 'of')),
       choice(
         seq('its', field('relation', $.identifier)),
+        seq('their', field('relation', $.identifier)),
         seq(
           field('schema', $.identifier),
           optional(seq(

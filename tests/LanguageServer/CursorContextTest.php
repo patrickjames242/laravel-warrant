@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__.'/Support.php';
+
 use Warrant\DSL\Parsing\WarrantParser;
 use Warrant\LanguageServer\Positions\CursorContext;
 use Warrant\LanguageServer\Positions\SlotKind;
@@ -81,6 +83,18 @@ it('puts a frame a check(...) names under its alias, keeping the outer one', fun
         ->and($context->scope->frames)->toBe(['docs' => 'docs', 'd2' => 'docs'])
         ->and(slotOf(contextAtBar('for docs { if check(owned_by(@column d|2.owner) for docs(1) as d2) they can view }')))
         ->toBe([SlotKind::Alias, 'd2', 'docs']);
+});
+
+it('names a user relation after their, and reads a check(...) over it against the schema it reaches, under its name', function () {
+    $catalog = fixtureVocabulary();
+    $predicate = contextAtBar('for documents { if check(is_sha|red for their own_folders) they can view }', $catalog);
+
+    expect(slotOf(contextAtBar('for documents { if can(view for their own_fol|ders) they can view }', $catalog)))
+        ->toBe([SlotKind::UserRelation, 'own_folders', 'documents'])
+        ->and(slotOf($predicate))->toBe([SlotKind::Condition, 'is_shared', 'folders'])
+        ->and($predicate->scope->frames)->toBe(['documents' => 'documents', 'own_folders' => 'folders'])
+        ->and(slotOf(contextAtBar('for billing { if can(vi|ew for their tenant_documents) they can view }', $catalog)))
+        ->toBe([SlotKind::Ability, 'view', 'documents']);
 });
 
 it('reads a handle\'s arguments in the scope around it', function () {

@@ -351,8 +351,8 @@ class WarrantRenameTest : BasePlatformTestCase() {
     private fun configureFolders(): VirtualFile {
         val file = myFixture.addFileToProject("app/FolderSchema.php", folderSchema).virtualFile
         server.searched = listOf("app/FolderSchema.php")
-        server.declare(file, "documents", WarrantKind.RELATION, "contents", taken = listOf("parent_folder"))
-        server.declare(file, "parentFolder", WarrantKind.RELATION, "parent_folder", taken = listOf("contents"))
+        server.declare(file, "documents", WarrantKind.ROW_RELATION, "contents", taken = listOf("parent_folder"))
+        server.declare(file, "parentFolder", WarrantKind.ROW_RELATION, "parent_folder", taken = listOf("contents"))
 
         return file
     }
@@ -376,5 +376,39 @@ class WarrantRenameTest : BasePlatformTestCase() {
         val text = text(file)
         assertTrue(text.contains("public function enclosingFolder("))
         assertTrue(text.contains("if can(share for its enclosing_folder) they can share"))
+    }
+
+    fun testRenamingAUserRelationKeyGivenSecondRenamesItsUsesAndLeavesTheMethod() {
+        val file = myFixture.addFileToProject(
+            "app/SettingsSchema.php",
+            """
+            <?php
+            namespace App;
+
+            use Warrant\Schema\Relations\UserRelation;
+
+            class SettingsSchema
+            {
+                #[UserRelation(FolderSchema::class, 'own_folders')]
+                public function createdFolders(${'$'}c) {}
+
+                public function rules(): string
+                {
+                    return <<<'WARRANT'
+                        if can(view for their own_folders) they can manage
+                        WARRANT;
+                }
+            }
+            """.trimIndent(),
+        ).virtualFile
+        server.searched = listOf("app/SettingsSchema.php")
+        server.declare(file, "createdFolders", WarrantKind.USER_RELATION, "own_folders")
+
+        myFixture.renameElement(element<StringLiteralExpression>(file) { it.contents == "own_folders" }, "made_folders")
+
+        val text = text(file)
+        assertTrue(text.contains("#[UserRelation(FolderSchema::class, 'made_folders')]"))
+        assertTrue(text.contains("public function createdFolders("))
+        assertTrue(text.contains("if can(view for their made_folders) they can manage"))
     }
 }

@@ -5,8 +5,8 @@ import com.intellij.refactoring.listeners.RefactoringEventData
 import com.intellij.refactoring.listeners.RefactoringEventListener
 
 /**
- * Warns when a condition, template or row relation is renamed while the search
- * for its uses in rule text timed out, since the rename then leaves those uses
+ * Warns when a condition, template, row relation or user relation is renamed
+ * while the search for its uses in rule text timed out, since the rename then leaves those uses
  * with the old name. A rename finds its uses before it starts, so the search
  * has run by the time [refactoringStarted] is told of it.
  */

@@ -22,6 +22,7 @@
   "with"
   "as"
   "its"
+  "their"
   "any"
   "all"
   "of"
@@ -41,7 +42,8 @@
 (handle
   schema: (identifier) @type)
 
-; A row relation after `its`, which stands where a schema name would.
+; A row relation after `its` or a user relation after `their`, which stands
+; where a schema name would.
 (handle
   relation: (identifier) @type)
 

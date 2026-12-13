@@ -12,6 +12,7 @@ use Warrant\Schema\Abilities\AbilityDefinition;
 use Warrant\Schema\Conditions\ConditionDefinition;
 use Warrant\Schema\Constants\ConstantDefinition;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationDefinition;
 
 /**
  * What the editor shows on hovering over a name in rule text: what it names, and
@@ -38,9 +39,9 @@ final class Hover
 
         $context = $located->context;
 
-        /* A condition, template or constant is described where it is declared,
-           which may be a global schema rather than the schema the text is
-           about. An ability written as an argument is a constant, and is
+        /* A condition, template, user relation or constant is described where it
+           is declared, which may be a global schema rather than the schema the
+           text is about. An ability written as an argument is a constant, and is
            described as the ability it is. */
         $declared = $located->declared($workspace->vocabulary());
         $schema = $declared[0] ?? ($context->nameSchemaKey === null ? null : $workspace->vocabulary()->schema($context->nameSchemaKey));
@@ -99,9 +100,14 @@ final class Hover
             SlotKind::Column => $schemaKey === null
                 ? "column `{$name}`"
                 : "column `{$name}` of the rows of `{$schemaKey}`",
-            SlotKind::Relation => self::declared(
-                $schema?->relations[$name] ?? null,
+            SlotKind::RowRelation => self::declared(
+                $schema?->rowRelations[$name] ?? null,
                 "row relation `{$name}`{$on}",
+                fn (Declaration $declaration): string => self::relationDetail($declaration, $workspace),
+            ),
+            SlotKind::UserRelation => self::declared(
+                $schema?->userRelations[$name] ?? null,
+                "user relation `{$name}`{$on}",
                 fn (Declaration $declaration): string => self::relationDetail($declaration, $workspace),
             ),
             SlotKind::Constant => self::declared(
@@ -113,13 +119,13 @@ final class Hover
     }
 
     /**
-     * @param Declaration $declaration A row relation.
+     * @param Declaration $declaration A row or user relation.
      */
     private static function relationDetail(Declaration $declaration, Workspace $workspace): string
     {
         $definition = $declaration->definition;
 
-        if (! $definition instanceof RowRelationDefinition) {
+        if (! $definition instanceof RowRelationDefinition && ! $definition instanceof UserRelationDefinition) {
             return '';
         }
 

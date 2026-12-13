@@ -222,6 +222,52 @@ they can update
           (identifier))))))
 
 ========================================
+a handle following a user relation, aliased, quantified, and in a check
+========================================
+
+if can(view for their team as t) or check(is_open for any of their teams)
+they can update
+
+---
+
+(source_file
+  (rule
+    (condition_clause
+      condition: (or_expression
+        left: (can_expression
+          ability: (identifier)
+          target: (handle
+            relation: (identifier)
+            alias: (identifier)))
+        right: (check_expression
+          predicate: (condition
+            name: (identifier))
+          target: (handle
+            relation: (identifier)))))
+    (can_clause
+      abilities: (ability_list
+        (ability
+          (identifier))))))
+
+========================================
+a name that starts with their
+========================================
+
+if theirs they can view
+
+---
+
+(source_file
+  (rule
+    (condition_clause
+      condition: (condition
+        name: (identifier)))
+    (can_clause
+      abilities: (ability_list
+        (ability
+          (identifier))))))
+
+========================================
 a name that starts with its
 ========================================
 

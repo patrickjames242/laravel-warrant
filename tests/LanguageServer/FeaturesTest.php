@@ -87,7 +87,7 @@ it('jumps to where a condition, ability or schema is declared, and to the as tha
 it('offers what belongs at the cursor, from the schema in scope', function () {
     expect(completionLabels('for documents { they can | }'))->toBe(['view', 'edit', 'archive', '*'])
         ->and(completionLabels('for documents { if is_| }'))->toContain('is_owner', 'in_team', 'can(', 'check(')
-        ->and(completionLabels('for documents { if can(view for | }'))->toBe(['any of', 'all of', 'its', 'documents', 'folders', 'billing'])
+        ->and(completionLabels('for documents { if can(view for | }'))->toBe(['any of', 'all of', 'its', 'their', 'documents', 'folders', 'billing'])
         ->and(completionLabels('for documents { if can(| for folders(1)) they can view }'))->toBe(['view', 'share'])
         ->and(completionLabels('for documents { if can(sh| for folders(1)) they can view }'))->toBe(['view', 'share'])
         ->and(completionLabels('for documents { if can(|) they can view }'))->toBe(['view', 'edit', 'archive'])
@@ -160,8 +160,8 @@ it('offers row relations after its, and reads a relation handle through to the s
 it('offers a quantifier in a handle, of after it, and then only what has rows', function () {
     expect(completionLabels('for documents { if can(view for all | }'))->toBe(['of'])
         ->and(completionLabels('for documents { if check(is_shared for any | }'))->toBe(['of'])
-        ->and(completionLabels('for documents { if can(view for all of | }'))->toBe(['its', 'documents', 'folders'])
-        ->and(completionLabels('for billing { if can(view for any of | }'))->toBe(['documents', 'folders'])
+        ->and(completionLabels('for documents { if can(view for all of | }'))->toBe(['its', 'their', 'documents', 'folders'])
+        ->and(completionLabels('for billing { if can(view for any of | }'))->toBe(['their', 'documents', 'folders'])
         ->and(completionLabels('for documents { @include owner_edits for | }'))->not->toContain('any of', 'all of');
 });
 
@@ -187,6 +187,43 @@ it('reports a quantifier on a handle that selects no rows, over the handle', fun
 it('offers its only in a handle of a schema that declares a relation', function () {
     expect(completionLabels('for billing { if can(view for | }'))->not->toContain('its')
         ->and(completionLabels('for documents { @include owner_edits for | }'))->not->toContain('its');
+});
+
+it('offers the user relations the text can see after their, its own schema\'s first, and reads one through to the schema it reaches', function () {
+    expect(completionLabels('for documents { if can(view for their | }'))->toBe(['own_folders', 'tenant_documents'])
+        ->and(completionLabels('for billing { if can(view for their | }'))->toBe(['tenant_documents'])
+        ->and(completionLabels('for documents { if can(| for their own_folders) they can view }'))->toBe(['view', 'share'])
+        ->and(completionLabels('for billing { if can(| for any of their tenant_documents) they can view }'))->toBe(['view', 'edit', 'archive'])
+        ->and(completionLabels('for documents { if check(| for their own_folders) they can view }'))->toContain('is_shared')
+        ->and(completionLabels('for documents { if check(a(@column |) for their own_folders) they can view }'))->toContain('own_folders');
+});
+
+it('offers their only where the text can see a user relation', function () {
+    expect(completionLabels('for folders { if can(view for | }'))->toContain('their')
+        ->and(completionLabels('for documents { @include owner_edits for | }'))->not->toContain('their');
+});
+
+it('describes a user relation on hover where it is declared, and jumps to the method that declares it', function () {
+    [$text, $position] = positionOfBar('for documents { if can(view for their own_fol|ders) they can view }');
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
+    [$globalText, $globalPosition] = positionOfBar('for billing { if can(view for their tenant_doc|uments) they can view }');
+    [$globalWorkspace, $globalDocument] = openInFixture('rules.warrant', $globalText);
+
+    expect(Hover::at($workspace, $document, $position)['contents']['value'])
+        ->toBe("**user relation `own_folders` on `documents`**\n\nReaches rows of `folders` · `App\\Schemas\\FolderSchema`\n\nThe folders the user created.")
+        ->and(Definition::at($workspace, $document, $position)['uri'])->toEndWith('DocumentSchema.php')
+        ->and(Hover::at($globalWorkspace, $globalDocument, $globalPosition)['contents']['value'])
+        ->toStartWith("**user relation `tenant_documents` on global schema `App\\Schemas\\TenancySchema`**\n\nReaches rows of `documents`")
+        ->and(Definition::at($globalWorkspace, $globalDocument, $globalPosition)['uri'])->toEndWith('TenancySchema.php');
+});
+
+it('reports a user relation no schema the text can see declares, and offers the closest one', function () {
+    [$workspace, $document] = openInFixture('rules.warrant', 'for documents { if can(view for their own_foldrs) they can view }');
+    $diagnostics = Diagnostics::of($workspace, $document);
+
+    expect(array_column($diagnostics, 'code'))->toBe(['unknown-user-relation'])
+        ->and(array_column(CodeActions::for($workspace, $document, ['diagnostics' => $diagnostics]), 'title'))
+        ->toBe(["Change to 'own_folders'"]);
 });
 
 it('describes a row relation on hover, and jumps to the method that declares it', function () {

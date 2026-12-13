@@ -14,14 +14,17 @@ use Warrant\Schema\Abilities\AbilityDefinition;
 use Warrant\Schema\Conditions\ConditionDefinition;
 use Warrant\Schema\Constants\ConstantDefinition;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationDefinition;
 
 /**
- * Where a condition, template, ability, constant or schema is used in the
- * project's rule text, for an editor finding its usages or renaming it.
+ * Where a condition, template, row or user relation, ability, constant or
+ * schema is used in the project's rule text, for an editor finding its usages or
+ * renaming it.
  *
  * A declaration is named by its file and the member in it that declares it,
  * which is how the editor knows it from the PHP: the method or constant of a
- * condition, template, ability or constant, and a schema's class. A name in rule text is a
+ * condition, template, relation, ability or constant, and a schema's class. A
+ * name in rule text is a
  * use of it when it is looked up to that declaration as validation looks it up,
  * so the same name meaning another schema's declaration is not. A schema is
  * named in rule text by the key `config/warrant.php` registers it under.
@@ -29,7 +32,7 @@ use Warrant\Schema\Relations\RowRelationDefinition;
 final class Usages
 {
     /**
-     * The condition, template, ability or constant named at $position, and what
+     * The condition, template, relation, ability or constant named at $position, and what
      * declares it: null when the position is on none, or its declaration is not
      * known.
      *
@@ -50,11 +53,11 @@ final class Usages
 
     /**
      * The uses in the project's rule text of what $member of $path declares, and
-     * for a condition, template or row relation the names a rename of it must not
-     * take: those its kind already has in each schema that has it, with conditions
-     * and row relations counted together. An ability or a constant is not
-     * renamed, so it has none, and neither has a schema. Null when $member of
-     * $path declares no condition, template, row relation, ability, constant or
+     * for a condition, template, row relation or user relation the names a rename
+     * of it must not take: those its kind already has in each schema that has it,
+     * with a condition's counted with either relation's. An ability or a constant
+     * is not renamed, so it has none, and neither has a schema. Null when $member
+     * of $path declares no condition, template, relation, ability, constant or
      * schema the server knows.
      *
      * @param Workspace $workspace What the server knows.
@@ -80,7 +83,7 @@ final class Usages
         $taken = [];
 
         foreach ([...array_values($vocabulary->schemas), ...$vocabulary->globals] as $schema) {
-            foreach (['ability', 'constant', 'condition', 'template', 'relation'] as $kind) {
+            foreach (['ability', 'constant', 'condition', 'template', 'row relation', 'user relation'] as $kind) {
                 foreach (self::ofKind($schema, $kind) as $declaration) {
                     if (! self::declares($declaration, $kind, $path, $member)) {
                         continue;
@@ -88,11 +91,14 @@ final class Usages
 
                     $found ??= [$kind, $declaration->name];
 
-                    /* Conditions and row relations share one set of names on a
-                       schema, so either one's rename must avoid both. */
+                    /* A schema refuses a condition named like either kind of
+                       relation, so a condition's rename avoids both, and a
+                       relation's avoids the conditions. A row relation and a user
+                       relation may share a name. */
                     foreach (match ($kind) {
                         'ability', 'constant' => [],
-                        'condition', 'relation' => ['condition', 'relation'],
+                        'condition' => ['condition', 'row relation', 'user relation'],
+                        'row relation', 'user relation' => ['condition', $kind],
                         default => [$kind],
                     } as $sharing) {
                         array_push($taken, ...array_map('strval', array_keys(self::ofKind($schema, $sharing))));
@@ -140,9 +146,10 @@ final class Usages
 
     /**
      * The project's files that may write $name as a $kind. A row relation is
-     * only ever written after `its`, so a file that never writes `its` before
-     * the name is left out before it is analyzed: a relation is often named
-     * like a word most files hold, as `user` is.
+     * only ever written after `its`, and a user relation after `their`, so a
+     * file that never writes that word before the name is left out before it is
+     * analyzed: a relation is often named like a word most files hold, as `user`
+     * is.
      *
      * @return list<Document>
      */
@@ -150,15 +157,21 @@ final class Usages
     {
         $documents = $workspace->projectDocumentsHolding($name);
 
-        if ($kind !== 'relation') {
+        $word = match ($kind) {
+            'row relation' => 'its',
+            'user relation' => 'their',
+            default => null,
+        };
+
+        if ($word === null) {
             return $documents;
         }
 
-        $afterIts = '/(?<![\w-])its(?:\s|#[^\n]*\n)+'.preg_quote($name, '/').'(?![\w-])/';
+        $afterWord = '/(?<![\w-])'.$word.'(?:\s|#[^\n]*\n)+'.preg_quote($name, '/').'(?![\w-])/';
 
         return array_values(array_filter(
             $documents,
-            static fn (Document $document): bool => preg_match($afterIts, $document->text) === 1,
+            static fn (Document $document): bool => preg_match($afterWord, $document->text) === 1,
         ));
     }
 
@@ -212,7 +225,8 @@ final class Usages
             $declaration->definition instanceof ConditionDefinition => 'condition',
             $declaration->definition instanceof AbilityDefinition => 'ability',
             $declaration->definition instanceof ConstantDefinition => 'constant',
-            $declaration->definition instanceof RowRelationDefinition => 'relation',
+            $declaration->definition instanceof RowRelationDefinition => 'row relation',
+            $declaration->definition instanceof UserRelationDefinition => 'user relation',
             default => 'template',
         };
     }
@@ -250,7 +264,8 @@ final class Usages
             'ability' => $schema->abilities,
             'constant' => $schema->constants,
             'condition' => $schema->conditions,
-            'relation' => $schema->relations,
+            'row relation' => $schema->rowRelations,
+            'user relation' => $schema->userRelations,
             default => $schema->templates,
         };
     }

@@ -43,6 +43,12 @@ class DocumentSchema extends BaseSchema
         return FolderSchema::class;
     }
 
+    #[UserRelation(FolderSchema::class, 'own_folders')]
+    public function createdFolders(): mixed
+    {
+        return FolderSchema::class;
+    }
+
     public function helper(): string
     {
         return 'is_owner';
@@ -104,11 +110,12 @@ it('reads a name with the cursor at either end of it', function () {
         ->and(describeSite(siteAtBar($end), $end))->toBe('Method isOwner isOwner');
 });
 
-it('reads a key given to an attribute by name, by position, and second to a row relation', function () {
+it('reads a key given to an attribute by name, by position, and second to a row or user relation', function () {
     foreach ([
         ["key: 'in_f", 'Key insideFolder in_folder'],
         ["RuleTemplate('owner", 'Key ownerEdits owner_edits'],
         ["::class, 'parent", 'Key folder parent_folder'],
+        ["::class, 'own_", 'Key createdFolders own_folders'],
     ] as [$before, $expected]) {
         $text = barAfter($before, strlen($before));
 
@@ -148,6 +155,7 @@ it('lists every attributed method and constant, and every class, in the order th
         'Method insideFolder',
         'Method ownerEdits',
         'Method folder',
+        'Method createdFolders',
     ]);
 });
 
@@ -158,7 +166,8 @@ it('finds where a declaration\'s name is written: its key when an attribute give
         ->and($describe('condition', 'ISOWNER', 'is_owner'))->toBe('Method isOwner isOwner')
         ->and($describe('condition', 'insideFolder', 'in_folder'))->toBe('Key insideFolder in_folder')
         ->and($describe('template', 'ownerEdits', 'owner_edits'))->toBe('Key ownerEdits owner_edits')
-        ->and($describe('relation', 'folder', 'parent_folder'))->toBe('Key folder parent_folder')
+        ->and($describe('row relation', 'folder', 'parent_folder'))->toBe('Key folder parent_folder')
+        ->and($describe('user relation', 'createdFolders', 'own_folders'))->toBe('Key createdFolders own_folders')
         ->and($describe('ability', 'EDIT', 'edit'))->toBe('Value EDIT edit')
         ->and($describe('ability', 'EDIT', 'modify'))->toBe('Constant EDIT EDIT')
         ->and($describe('constant', 'PLAIN', 'PLAIN'))->toBe('Constant PLAIN PLAIN')

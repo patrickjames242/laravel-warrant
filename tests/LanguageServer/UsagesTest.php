@@ -40,7 +40,7 @@ it('finds every use of a condition in the project, open documents included, and 
             'open.warrant:0:19',
         ])
         ->and($found['usages'][4]['range']['end'])->toBe(['line' => 0, 'character' => 27])
-        ->and($found['taken'])->toBe(['folder', 'in_folder', 'in_team', 'owner_or_team']);
+        ->and($found['taken'])->toBe(['folder', 'in_folder', 'in_team', 'own_folders', 'owner_or_team']);
 });
 
 it('reads an open document as the editor has it, not as it is on disk', function () {
@@ -197,10 +197,24 @@ it('finds every use of a row relation, and none of another schema\'s relation of
 
     $found = Usages::of($workspace, fixtureRoot().'/app/Schemas/DocumentSchema.php', 'folder');
 
-    expect($found['kind'])->toBe('relation')
+    expect($found['kind'])->toBe('row relation')
         ->and($found['name'])->toBe('folder')
         ->and(usageStarts($found['usages']))->toBe(['open.warrant:0:36'])
         ->and($found['taken'])->toBe(['in_folder', 'in_team', 'is_owner', 'owner_or_team']);
+});
+
+it('finds every use of a user relation, from the schema that declares it and from a global schema, and none of a row relation of the same name', function () {
+    [$workspace] = openInFixture('open.warrant', "for documents { if can(view for their own_folders) or can(view for any of their tenant_documents) they can edit }\nfor billing { if check(is_owner for their tenant_documents) they can view }\nfor folders { if can(view for their own_folders) they can view }");
+
+    $own = Usages::of($workspace, fixtureRoot().'/app/Schemas/DocumentSchema.php', 'createdFolders');
+    $tenant = Usages::of($workspace, fixtureRoot().'/app/Schemas/TenancySchema.php', 'tenantDocuments');
+
+    expect($own['kind'])->toBe('user relation')
+        ->and($own['name'])->toBe('own_folders')
+        ->and(usageStarts($own['usages']))->toBe(['open.warrant:0:38'])
+        ->and($own['taken'])->toBe(['in_folder', 'in_team', 'is_owner', 'owner_or_team'])
+        ->and($tenant['kind'])->toBe('user relation')
+        ->and(usageStarts($tenant['usages']))->toBe(['open.warrant:0:80', 'open.warrant:1:42']);
 });
 
 it('finds a row relation written after its across a line break and a comment', function () {

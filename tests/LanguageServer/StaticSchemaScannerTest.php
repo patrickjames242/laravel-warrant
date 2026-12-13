@@ -1,5 +1,6 @@
 <?php
 
+use Warrant\DSL\Resolution\KeyedSchemaId;
 require_once __DIR__.'/Support.php';
 
 use Warrant\LanguageServer\Vocabulary\ApplicationSchemaReader;
@@ -69,17 +70,34 @@ it('reads templates, required context, and whether and how rows are named', func
 
 it('reads row relations, with a key given by position after the schema', function () {
     $vocabulary = fixtureVocabulary();
-    $folder = $vocabulary->schema('documents')->relations['folder'];
+    $folder = $vocabulary->schema('documents')->rowRelations['folder'];
 
-    expect(array_keys($vocabulary->schema('documents')->relations))->toBe(['folder'])
+    expect(array_keys($vocabulary->schema('documents')->rowRelations))->toBe(['folder'])
         ->and($folder->definition->methodName)->toBe('folder')
         ->and($folder->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema')
         ->and($folder->description)->toBe('The folder the document is filed in.')
         ->and($folder->file)->toEndWith('DocumentSchema.php')
-        ->and(array_keys($vocabulary->schema('folders')->relations))->toBe(['docs'])
+        ->and(array_keys($vocabulary->schema('folders')->rowRelations))->toBe(['docs'])
         ->and($vocabulary->find('folders')->rowRelation('docs')?->methodName)->toBe('documents')
-        ->and($vocabulary->schema('billing')->relations)->toBe([])
+        ->and($vocabulary->schema('billing')->rowRelations)->toBe([])
         ->and($vocabulary->constructs()->rowRelation('folder', 'documents')?->targetKey)->toBe('folders');
+});
+
+it('reads user relations, on a schema and on a global schema, with a key given by position after the schema', function () {
+    $vocabulary = fixtureVocabulary();
+    $own = $vocabulary->schema('documents')->userRelations['own_folders'];
+    $tenancy = $vocabulary->globalSchema('App\Schemas\TenancySchema');
+
+    expect(array_keys($vocabulary->schema('documents')->userRelations))->toBe(['own_folders'])
+        ->and(array_keys($vocabulary->schema('documents')->rowRelations))->toBe(['folder'])
+        ->and($own->definition->methodName)->toBe('createdFolders')
+        ->and($own->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema')
+        ->and($own->description)->toBe('The folders the user created.')
+        ->and($own->member)->toBe('createdFolders')
+        ->and(array_keys($tenancy->userRelations))->toBe(['tenant_documents'])
+        ->and($vocabulary->constructs()->userRelation('own_folders', new KeyedSchemaId('documents'))?->targetKey)->toBe('folders')
+        ->and($vocabulary->constructs()->userRelation('tenant_documents', new KeyedSchemaId('billing'))?->targetKey)->toBe('documents')
+        ->and($vocabulary->constructs()->userRelation('own_folders', new KeyedSchemaId('billing')))->toBeNull();
 });
 
 it('keeps a constant\'s source when the application\'s reading of it has none', function () {

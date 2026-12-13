@@ -54,8 +54,8 @@ it('describes the row relations of a running schema, and reads them back', funct
     $describe = new ReflectionMethod(ApplicationSchemaReader::class, 'describe');
     $documents = $describe->invoke(null, ArsDocSchema::class);
 
-    expect($documents['relations'])->toHaveCount(1)
-        ->and($documents['relations'][0])->toMatchArray([
+    expect($documents['rowRelations'])->toHaveCount(1)
+        ->and($documents['rowRelations'][0])->toMatchArray([
             'name' => 'container',
             'method' => 'folder',
             'member' => 'folder',
@@ -69,8 +69,31 @@ it('describes the row relations of a running schema, and reads them back', funct
     ]);
 
     expect($index->constructs()->rowRelation('container', 'ars_docs')?->targetKey)->toBe('ars_folders')
-        ->and($index->schema('ars_docs')->relations['container']->member)->toBe('folder')
-        ->and($index->schema('ars_folders')->relations)->toBe([]);
+        ->and($index->schema('ars_docs')->rowRelations['container']->member)->toBe('folder')
+        ->and($index->schema('ars_folders')->rowRelations)->toBe([]);
+});
+
+it('describes the user relations of a running schema without rows, and reads them back', function () {
+    $describe = new ReflectionMethod(ApplicationSchemaReader::class, 'describe');
+    $settings = $describe->invoke(null, ArsSettingsSchema::class);
+
+    expect($settings['userRelations'])->toHaveCount(1)
+        ->and($settings['userRelations'][0])->toMatchArray([
+            'name' => 'own_folders',
+            'method' => 'ownedFolders',
+            'member' => 'ownedFolders',
+            'schema' => ArsFolderSchema::class,
+            'description' => 'The folders the user owns.',
+        ]);
+
+    $index = ApplicationSchemaReader::indexFrom([
+        'ars_settings' => $settings,
+        'ars_folders' => $describe->invoke(null, ArsFolderSchema::class),
+    ]);
+
+    expect($index->constructs()->userRelation('own_folders', new Warrant\DSL\Resolution\KeyedSchemaId('ars_settings'))?->targetKey)->toBe('ars_folders')
+        ->and($index->schema('ars_settings')->userRelations['own_folders']->member)->toBe('ownedFolders')
+        ->and($index->schema('ars_folders')->userRelations)->toBe([]);
 });
 
 it('describes the constants of a running schema, and reads them back', function () {
@@ -144,6 +167,18 @@ class ArsDocSchema extends Warrant\Schema\Types\Classes\ModelSchema
     public function folder(Warrant\Schema\Relations\RowRelationContext $c): Illuminate\Contracts\Database\Query\Builder
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
+    }
+}
+
+class ArsSettingsSchema extends Warrant\Schema\Types\Classes\RowlessSchema
+{
+    /**
+     * The folders the user owns.
+     */
+    #[Warrant\Schema\Relations\UserRelation(ArsFolderSchema::class, key: 'own_folders')]
+    public function ownedFolders(Warrant\Schema\Relations\UserRelationContext $c): Illuminate\Contracts\Database\Query\Builder
+    {
+        return $c->relatedQuery->where($c->relatedColumn('owner_id'), $c->userColumn('id'));
     }
 }
 

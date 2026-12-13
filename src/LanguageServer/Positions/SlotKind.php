@@ -35,7 +35,10 @@ enum SlotKind
     case Alias;
 
     /** A row relation's name, after `its` in a handle. */
-    case Relation;
+    case RowRelation;
+
+    /** A user relation's name, after `their` in a handle. */
+    case UserRelation;
 
     /**
      * A constant's name: bare where an argument goes, or after the `.` of a

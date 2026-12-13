@@ -20,6 +20,7 @@ use Warrant\Schema\Abilities\IProvidesAbilities;
 use Warrant\Schema\Context\IProvidesContext;
 use Warrant\Schema\Relations\IProvidesRowRelations;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationDefinition;
 use Warrant\Schema\Types\Interfaces\IGlobalSchema;
 use Warrant\Schema\Types\Interfaces\IModelSchema;
 use Warrant\Schema\Types\Interfaces\IRowSchema;
@@ -176,7 +177,7 @@ final class ApplicationSchemaReader
                 isset($item['maxArgumentCount']) ? (int) $item['maxArgumentCount'] : null,
             )),
             array_values((array) ($schema['requiredContextKeys'] ?? [])),
-            $declarations('relations', static fn (array $item): RowRelationDefinition => new RowRelationDefinition(
+            $declarations('rowRelations', static fn (array $item): RowRelationDefinition => new RowRelationDefinition(
                 $item['name'],
                 $item['method'],
                 $item['schema'],
@@ -185,6 +186,11 @@ final class ApplicationSchemaReader
                 $item['name'],
                 $item['value'] ?? null,
                 (bool) $item['valueIsKnown'],
+            )),
+            $declarations('userRelations', static fn (array $item): UserRelationDefinition => new UserRelationDefinition(
+                $item['name'],
+                $item['method'],
+                $item['schema'],
             )),
         );
     }
@@ -242,7 +248,7 @@ final class ApplicationSchemaReader
                 $schema->ruleTemplates(),
             ),
             'requiredContextKeys' => $schema instanceof IProvidesContext ? $schema->requiredContextKeys() : [],
-            'relations' => array_map(
+            'rowRelations' => array_map(
                 static fn (RowRelationDefinition $relation): array => [
                     'name' => $relation->key,
                     'method' => $relation->methodName,
@@ -261,6 +267,16 @@ final class ApplicationSchemaReader
                     ...self::constantLocation(self::constantNamed($class, $constant->name)),
                 ],
                 $schema->constants(),
+            ),
+            'userRelations' => array_map(
+                static fn (UserRelationDefinition $relation): array => [
+                    'name' => $relation->key,
+                    'method' => $relation->methodName,
+                    'member' => $relation->methodName,
+                    'schema' => $relation->targetSchemaClass,
+                    ...self::methodLocation($class, $relation->methodName, 1),
+                ],
+                $schema->userRelations(),
             ),
         ];
     }

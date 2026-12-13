@@ -58,7 +58,7 @@ final class SemanticTokens
     /** The keywords of the language, as the lexer reads them. */
     private const KEYWORDS = [
         TokenType::IF, TokenType::THEY, TokenType::CAN, TokenType::CANNOT, TokenType::BECAUSE,
-        TokenType::CHECK, TokenType::FOR, TokenType::WITH, TokenType::AS, TokenType::ITS,
+        TokenType::CHECK, TokenType::FOR, TokenType::WITH, TokenType::AS, TokenType::ITS, TokenType::THEIR,
         TokenType::ANY, TokenType::ALL, TokenType::OF, TokenType::WHEN, TokenType::OTHERWISE,
         TokenType::AND, TokenType::OR, TokenType::NOT,
     ];
@@ -219,7 +219,7 @@ final class SemanticTokens
     {
         return match ($slot) {
             SlotKind::Condition, SlotKind::Ability, SlotKind::Template => self::FUNCTION,
-            SlotKind::Schema, SlotKind::Relation, SlotKind::Alias => self::TYPE,
+            SlotKind::Schema, SlotKind::RowRelation, SlotKind::UserRelation, SlotKind::Alias => self::TYPE,
             SlotKind::ContextKey, SlotKind::Column => self::PROPERTY,
             default => null,
         };

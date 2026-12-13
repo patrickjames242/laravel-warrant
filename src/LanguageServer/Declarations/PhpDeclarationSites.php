@@ -129,8 +129,8 @@ final class PhpDeclarationSites
     /**
      * Where $text writes the name of the $kind that $member declares and rule
      * text calls $name: an ability constant's value, or failing that the
-     * constant; a constant's constant; a condition's, template's or row
-     * relation's key, when its attribute gives one, or else its method; a
+     * constant; a constant's constant; a condition's, template's, row
+     * relation's or user relation's key, when its attribute gives one, or else its method; a
      * schema's class. Null when $member is not found.
      *
      * @param string $text The PHP file that declares it.
@@ -186,12 +186,12 @@ final class PhpDeclarationSites
 
     /**
      * What the string whose contents run from $start to $end is: a condition's,
-     * template's or row relation's key, or an ability constant's value. Null for
-     * any other string.
+     * template's, row relation's or user relation's key, or an ability
+     * constant's value. Null for any other string.
      *
      * A key is an attribute's first argument, or its `key:`. A `#[RowRelation]`
-     * names its schema first, so its key by position is the second argument,
-     * after the `::class`.
+     * or `#[UserRelation]` names its schema first, so its key by position is the
+     * second argument, after the `::class`.
      */
     private static function stringSite(string $text, int $start, int $end): ?PhpSite
     {
@@ -214,7 +214,7 @@ final class PhpDeclarationSites
         $isKey = preg_match('/[;{}\]]/', substr($attribute, 2)) !== 1 && (
             preg_match('/^#\[\s*\\\\?[\w\\\\]+\s*\(\s*$/', $attribute) === 1
             || preg_match('/[(,]\s*key\s*:\s*$/', $attribute) === 1
-            || preg_match('/^#\[\s*\\\\?(?:[\w\\\\]*\\\\)?RowRelation\s*\(\s*\\\\?[\w\\\\]+::class\s*,\s*$/', $attribute) === 1
+            || preg_match('/^#\[\s*\\\\?(?:[\w\\\\]*\\\\)?(?:Row|User)Relation\s*\(\s*\\\\?[\w\\\\]+::class\s*,\s*$/', $attribute) === 1
         );
 
         if (! $isKey || preg_match(self::METHOD_AFTER_ATTRIBUTE, substr($text, $end + 1, self::REACH), $method) !== 1) {

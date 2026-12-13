@@ -91,7 +91,7 @@ final readonly class UsageTarget
         return $this->usages['name'] ?? $this->occurrences['name'] ?? '';
     }
 
-    /** What it is: `condition`, `template`, `relation`, `ability`, `constant`, `schema`, `context` or `frame`. */
+    /** What it is: `condition`, `template`, `row relation`, `user relation`, `ability`, `constant`, `schema`, `context` or `frame`. */
     public function kind(): string
     {
         return $this->usages['kind'] ?? $this->occurrences['kind'] ?? '';

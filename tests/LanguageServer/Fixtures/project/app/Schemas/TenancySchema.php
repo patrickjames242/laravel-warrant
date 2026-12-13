@@ -40,6 +40,15 @@ final class TenancySchema extends GlobalSchema
         return 'if in_current_tenant they can';
     }
 
+    /**
+     * The documents of the user's tenant.
+     */
+    #[\Warrant\Schema\Relations\UserRelation(DocumentSchema::class)]
+    public function tenantDocuments(\Warrant\Schema\Relations\UserRelationContext $c): mixed
+    {
+        return $c->relatedQuery;
+    }
+
     #[\Warrant\Schema\Constants\Constant]
     public const TENANT_SOURCE = 'tenancy';
 }
