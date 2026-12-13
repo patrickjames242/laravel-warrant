@@ -156,6 +156,10 @@ dataset('formatting', [
         'if  can(view for its   folder as f) or check(is_open for its folder) they can edit',
         "if can(view for its folder as f) or check(is_open for its folder)\nthey can edit",
     ],
+    'a user relation handle stays on its line when it fits' => [
+        'if  can(view for their   team as t) or check(is_open for  all  of their teams) they can edit',
+        "if can(view for their team as t) or check(is_open for all of their teams)\nthey can edit",
+    ],
     'a quantified handle keeps its quantifier after the for' => [
         'if  can(view for  all   of its folder) or check(is_open for any of  docs(@context id)) they can edit',
         "if can(view for all of its folder)\n    or check(is_open for any of docs(@context id))\nthey can edit",

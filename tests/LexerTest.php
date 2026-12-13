@@ -86,6 +86,14 @@ it('reads its as a keyword, and a name that starts with it as a name', function 
     ]);
 });
 
+it('reads their as a keyword, and a name that starts with it as a name', function () {
+    expect(lexedTokens('their theirs'))->toBe([
+        [TokenType::THEIR, 'their'],
+        [TokenType::IDENTIFIER, 'theirs'],
+        [TokenType::EOF, ''],
+    ]);
+});
+
 it('reads any, all and of as keywords, and names that start with them as names', function () {
     expect(lexedTokens('any of all anyone office allowed'))->toBe([
         [TokenType::ANY, 'any'],

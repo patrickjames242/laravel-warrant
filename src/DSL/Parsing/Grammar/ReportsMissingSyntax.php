@@ -36,6 +36,7 @@ trait ReportsMissingSyntax
         TokenType::WITH,
         TokenType::AS,
         TokenType::ITS,
+        TokenType::THEIR,
         TokenType::ANY,
         TokenType::ALL,
         TokenType::OF,

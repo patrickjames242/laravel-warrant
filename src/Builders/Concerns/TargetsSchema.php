@@ -8,23 +8,27 @@ use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\NameNode;
 use Warrant\DSL\Parsing\ASTNodes\IHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\Quantifier;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Parsing\SyntaxSource;
 use Warrant\Facades\Warrant;
 use Warrant\Schema\Types\Interfaces\ISchema;
 
 /**
- * The handle half of a cross-schema reference — `for <schema>[(<key>)] [as
- * <alias>] [with <map>]` — shared by `can(...)` and `check(...)`. The class
+ * The handle half of a cross-schema reference — `for <schema>[(<key>)]`,
+ * `for its <relation>` or `for their <relation>`, then `[as <alias>] [with
+ * <map>]` — shared by `can(...)` and `check(...)`. The class
  * using it uses {@see PlacesNodes} too.
  */
 trait TargetsSchema
 {
     private ?string $schemaKey = null;
 
-    private ?string $relation = null;
+    private ?string $rowRelation = null;
+
+    private ?string $userRelation = null;
 
     private mixed $key = null;
 
@@ -54,7 +58,8 @@ trait TargetsSchema
     public function for(Model|ISchema|string $schema, mixed $key = new NoRow): static
     {
         $this->schemaKey = Warrant::registry()->resolveSchemaKeyOrFail($schema);
-        $this->relation = null;
+        $this->rowRelation = null;
+        $this->userRelation = null;
         $this->key = $key;
         $this->isRowBound = ! $key instanceof NoRow;
         $this->quantifier = null;
@@ -88,14 +93,15 @@ trait TargetsSchema
 
     /**
      * The rows a row relation of the schema the rule is for reaches from the row
-     * it is about: `for its <relation>`. It replaces a {@see for()} on the same
-     * reference, as each of these replaces the others.
+     * it is about: `for its <relation>`. It replaces a {@see for()} or a
+     * {@see their()} on the same reference, as each of these replaces the others.
      *
      * @param string $relation The relation's name, as rule text writes it.
      */
     public function its(string $relation): static
     {
-        $this->relation = $relation;
+        $this->rowRelation = $relation;
+        $this->userRelation = null;
         $this->schemaKey = null;
         $this->key = null;
         $this->isRowBound = true;
@@ -129,6 +135,49 @@ trait TargetsSchema
     }
 
     /**
+     * The rows a user relation reaches from the user the check is for:
+     * `for their <relation>`. It replaces a {@see for()} or an {@see its()} on the
+     * same reference, as each of these replaces the others.
+     *
+     * @param string $relation The relation's name, as rule text writes it.
+     */
+    public function their(string $relation): static
+    {
+        $this->userRelation = $relation;
+        $this->rowRelation = null;
+        $this->schemaKey = null;
+        $this->key = null;
+        $this->isRowBound = true;
+        $this->quantifier = null;
+
+        return $this;
+    }
+
+    /**
+     * As {@see their()}, asking whether any of the related rows passes:
+     * `for any of their <relation>`.
+     */
+    public function anyOfTheir(string $relation): static
+    {
+        $this->their($relation);
+        $this->quantifier = Quantifier::Any;
+
+        return $this;
+    }
+
+    /**
+     * As {@see their()}, asking whether there is at least one related row and
+     * every one of them passes: `for all of their <relation>`.
+     */
+    public function allOfTheir(string $relation): static
+    {
+        $this->their($relation);
+        $this->quantifier = Quantifier::All;
+
+        return $this;
+    }
+
+    /**
      * Names the rows this reference selects, so a {@see \Warrant\Builders\Ref::column()}
      * can tell them apart from a table of the same name already in scope further
      * out. Requires a row key.
@@ -155,8 +204,12 @@ trait TargetsSchema
 
     private function handleNode(SyntaxSource $source): ?IHandleNode
     {
-        if ($this->relation !== null) {
-            return new RelationHandleNode(self::nameNode($this->relation, $source), $this->quantifier, self::location($source));
+        if ($this->rowRelation !== null) {
+            return new RowRelationHandleNode(self::nameNode($this->rowRelation, $source), $this->quantifier, self::location($source));
+        }
+
+        if ($this->userRelation !== null) {
+            return new UserRelationHandleNode(self::nameNode($this->userRelation, $source), $this->quantifier, self::location($source));
         }
 
         if ($this->schemaKey === null) {
@@ -201,6 +254,19 @@ trait TargetsSchema
         }
 
         return $entries;
+    }
+
+    /**
+     * The handle as rule text writes it, for a message: the schema key, or the
+     * relation with the word before it. Null when no handle was given.
+     */
+    private function handleLabel(): ?string
+    {
+        return match (true) {
+            $this->rowRelation !== null => 'its '.$this->rowRelation,
+            $this->userRelation !== null => 'their '.$this->userRelation,
+            default => $this->schemaKey,
+        };
     }
 
     private function aliasNode(SyntaxSource $source): ?NameNode

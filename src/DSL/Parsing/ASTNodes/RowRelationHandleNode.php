@@ -11,7 +11,7 @@ use Warrant\DSL\Parsing\Positions\SyntaxLocation;
  * A relation may reach many, so the handle may be written after a quantifier, as
  * `all of its <relation>`.
  */
-final readonly class RelationHandleNode implements IHandleNode
+final readonly class RowRelationHandleNode implements IHandleNode
 {
     /**
      * @param NameNode $relation The relation's name, as rule text writes it.

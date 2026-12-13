@@ -4,8 +4,9 @@ namespace Warrant\DSL\Parsing\ASTNodes;
 
 /**
  * What follows `for` in `can(...)` and `check(...)`: the rows a reference
- * reaches. Either a schema named by key ({@see SchemaHandleNode}) or a row
- * relation of the schema the rule is for ({@see RelationHandleNode}).
+ * reaches: a schema named by key ({@see SchemaHandleNode}), a row relation of
+ * the schema the rule is for ({@see RowRelationHandleNode}), or a user relation
+ * the text can see ({@see UserRelationHandleNode}).
  */
 interface IHandleNode extends INode
 {

@@ -28,11 +28,12 @@ use Warrant\DSL\Parsing\ASTNodes\NameNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
 use Warrant\DSL\Parsing\ASTNodes\Quantifier;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SqlRef;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\ValidSyntax;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\WhenBlockNode;
@@ -366,7 +367,8 @@ final class RuleSyntaxWriter
         };
 
         return $quantifier . match (true) {
-            $handle instanceof RelationHandleNode => 'its ' . $handle->relation->name,
+            $handle instanceof RowRelationHandleNode => 'its ' . $handle->relation->name,
+            $handle instanceof UserRelationHandleNode => 'their ' . $handle->relation->name,
             $handle instanceof SchemaHandleNode && $handle->hasRowSelector => $handle->schemaKey->name
                 . '(' . implode(', ', array_map($this->arg(...), $handle->boundKey)) . ')',
             $handle instanceof SchemaHandleNode => $handle->schemaKey->name,

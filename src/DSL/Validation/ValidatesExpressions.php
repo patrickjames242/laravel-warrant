@@ -18,7 +18,7 @@ use Warrant\DSL\Parsing\ASTNodes\MissingExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\NameNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
@@ -315,7 +315,7 @@ trait ValidatesExpressions
      */
     private function handleTarget(string $builtin, IHandleNode $handle, ?Vocabulary $own): ?array
     {
-        if ($handle instanceof RelationHandleNode) {
+        if ($handle instanceof RowRelationHandleNode) {
             return $this->relationTarget($handle, $own);
         }
 
@@ -348,7 +348,7 @@ trait ValidatesExpressions
      *
      * @return array{0: string, 1: Vocabulary}|null
      */
-    private function relationTarget(RelationHandleNode $handle, ?Vocabulary $own): ?array
+    private function relationTarget(RowRelationHandleNode $handle, ?Vocabulary $own): ?array
     {
         $name = $handle->relation->name;
         $catalog = $this->input->catalog;
@@ -413,7 +413,7 @@ trait ValidatesExpressions
      */
     private static function frameNameOf(IHandleNode $handle, string $schemaKey): string
     {
-        return $handle instanceof RelationHandleNode ? $handle->relation->name : $schemaKey;
+        return $handle instanceof RowRelationHandleNode ? $handle->relation->name : $schemaKey;
     }
 
     /**
@@ -422,7 +422,7 @@ trait ValidatesExpressions
      */
     private static function describeTarget(IHandleNode $handle): string
     {
-        return $handle instanceof RelationHandleNode
+        return $handle instanceof RowRelationHandleNode
             ? sprintf('the schema row relation [%s] reaches', $handle->relation->name)
             : sprintf('schema [%s]', $handle->schemaKey->name);
     }

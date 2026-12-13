@@ -28,6 +28,7 @@ use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\DSL\Parsing\SyntaxProducerKind;
 use Warrant\DSL\Parsing\SyntaxSource;
+use Warrant\DSL\Parsing\WarrantParser;
 use Warrant\DSL\Validation\ValidationInput;
 use Warrant\Facades\Warrant;
 use Warrant\Rules\IRuleProvider;
@@ -280,9 +281,29 @@ it('builds check(...) to the tree its text parses to', function (string $text, C
     ],
 ]);
 
+it('builds their(...) handles to the tree their text parses to', function (string $text, Closure $build) {
+    expect($build()->theyCan('x')->toRule())->toEqualSyntax(WarrantParser::parse($text)->children[0]);
+})->with([
+    'a user relation' => ['if can(view for their team) they can x', fn () => Build::rule()->ifCan(Build::can('view')->their('team'))],
+    'any of a user relation' => ['if can(view for any of their teams) they can x', fn () => Build::rule()->ifCan(Build::can('view')->anyOfTheir('teams'))],
+    'all of a user relation' => ['if can(view for all of their teams) they can x', fn () => Build::rule()->ifCan(Build::can('view')->allOfTheir('teams'))],
+    'as and with' => [
+        'if can(view for their team as t with org = @context org) they can x',
+        fn () => Build::rule()->ifCan(Build::can('view')->their('team')->as('t')->with(['org' => Ref::context('org')])),
+    ],
+    'a check' => ['if check(is_open for all of their teams) they can x', fn () => Build::rule()->ifCheck(Build::check('is_open')->allOfTheir('teams'))],
+    'a later its replaces their' => ['if can(view for its folder) they can x', fn () => Build::rule()->ifCan(Build::can('view')->their('team')->its('folder'))],
+    'a later their replaces for' => ['if can(view for their team) they can x', fn () => Build::rule()->ifCan(Build::can('view')->forAllOf('xs_target', Ref::context('id'))->their('team'))],
+]);
+
 it('rejects a check with no for() where it is written', function () {
     expect(fn () => Build::rule()->ifCheck(Build::check('is_open')))
-        ->toThrow(LogicException::class, 'needs the schema it asks; call for()');
+        ->toThrow(LogicException::class, 'needs the schema it asks; call for() on it with the target schema, its() with a row relation, or their() with a user relation.');
+});
+
+it('names a their handle in a check predicate\'s mistakes as rule text writes it', function () {
+    expect(fn () => Build::rule()->ifCheck(Build::check()->ifCan(Build::can('view')->for('xs_target'))->their('team'))->theyCan('x')->toRule())
+        ->toThrow(LogicException::class, 'A can(...) inside the predicate of the check(...) for schema [their team] may not name a schema with for');
 });
 
 it('rejects a check with an empty predicate where it is written', function () {

@@ -20,7 +20,7 @@ use Warrant\DSL\Parsing\ASTNodes\IHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\LiteralNode;
 use Warrant\DSL\Parsing\ASTNodes\Quantifier;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
@@ -79,13 +79,13 @@ trait ResolvesHopTargets
      */
     private static function handleLabel(IHandleNode $handle): string
     {
-        return $handle instanceof RelationHandleNode ? 'its '.$handle->relation->name : $handle->schemaKey->name;
+        return $handle instanceof RowRelationHandleNode ? 'its '.$handle->relation->name : $handle->schemaKey->name;
     }
 
     /**
      * The row relation an `its` handle names on the schema being compiled.
      */
-    private function ownRowRelation(RelationHandleNode $handle): RowRelationDefinition
+    private function ownRowRelation(RowRelationHandleNode $handle): RowRelationDefinition
     {
         $relation = $this->schema instanceof IProvidesRowRelations
             ? $this->schema->rowRelation($handle->relation->name)
@@ -155,7 +155,7 @@ trait ResolvesHopTargets
      * @param array<string, mixed> $bContext
      */
     private function relatedRows(
-        RelationHandleNode $handle,
+        RowRelationHandleNode $handle,
         IRowSchema $bSchema,
         CompilationContext $ctx,
         string $bQualifier,

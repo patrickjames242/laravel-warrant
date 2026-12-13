@@ -16,7 +16,7 @@ use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\ISchemaScopedNode;
 use Warrant\DSL\Parsing\ASTNodes\NameNode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
@@ -175,7 +175,7 @@ final readonly class CursorContext
             if ($node instanceof CrossSchemaConditionNode && $child === $node->predicate) {
                 $key = $targetOf($node, $scope->schemaKey);
                 $frameName = $node->alias?->name
-                    ?? ($node->handle instanceof RelationHandleNode ? $node->handle->relation->name : null);
+                    ?? ($node->handle instanceof RowRelationHandleNode ? $node->handle->relation->name : null);
                 $childScope = $scope->enteringPredicate($key, $frameName, $key !== null && $hasRows($key));
             }
 
@@ -216,7 +216,7 @@ final readonly class CursorContext
                 => [SlotKind::Condition, $written, $here],
             $holder instanceof CrossSchemaCanNode && $name === $holder->ability
                 => [SlotKind::Ability, $written, $targetOf($holder, $here) ?? $here],
-            $holder instanceof RelationHandleNode && $name === $holder->relation
+            $holder instanceof RowRelationHandleNode && $name === $holder->relation
                 => [SlotKind::Relation, $written, $here],
             ($holder instanceof CanClauseNode || $holder instanceof CannotClauseNode
                 || $holder instanceof AbilityBlockNode || $holder instanceof IncludeInvocationNode)
@@ -256,7 +256,7 @@ final readonly class CursorContext
     {
         $handle = $reference instanceof CrossSchemaCanNode || $reference instanceof CrossSchemaConditionNode ? $reference->handle : null;
 
-        if ($handle instanceof RelationHandleNode) {
+        if ($handle instanceof RowRelationHandleNode) {
             return $here === null || $handle->relation->name === INode::MISSING_NAME
                 ? null
                 : $catalog?->constructs()->rowRelation($handle->relation->name, $here)?->targetKey;

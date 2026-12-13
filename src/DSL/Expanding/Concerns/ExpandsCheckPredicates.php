@@ -5,7 +5,7 @@ namespace Warrant\DSL\Expanding\Concerns;
 use Warrant\DSL\Expanding\Expander;
 use Warrant\DSL\Expanding\ExpansionTrail;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Resolution\KeyedSchemaId;
 
 /**
@@ -65,7 +65,7 @@ trait ExpandsCheckPredicates
      */
     private function checkTargetKey(CrossSchemaConditionNode $node, string $schemaKey): ?string
     {
-        return $node->handle instanceof RelationHandleNode
+        return $node->handle instanceof RowRelationHandleNode
             ? $this->catalog->constructs()->rowRelation($node->handle->relation->name, $schemaKey)?->targetKey
             : $node->handle->schemaKey->name;
     }

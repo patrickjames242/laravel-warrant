@@ -24,10 +24,11 @@ use Warrant\DSL\Parsing\ASTNodes\LiteralNode;
 use Warrant\DSL\Parsing\ASTNodes\NameNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\SqlRef;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\ValidSyntax;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
@@ -963,8 +964,10 @@ function handleToString(CrossSchemaCanNode|CrossSchemaConditionNode $node): stri
 {
     $handle = $node->handle;
 
-    if ($handle instanceof RelationHandleNode) {
+    if ($handle instanceof RowRelationHandleNode) {
         $out = 'its ' . $handle->relation->name;
+    } elseif ($handle instanceof UserRelationHandleNode) {
+        $out = 'their ' . $handle->relation->name;
     } else {
         $out = $handle->schemaKey->name;
 

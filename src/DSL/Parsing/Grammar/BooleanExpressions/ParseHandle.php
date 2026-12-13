@@ -5,16 +5,18 @@ namespace Warrant\DSL\Parsing\Grammar\BooleanExpressions;
 use Warrant\DSL\Lexing\TokenType;
 use Warrant\DSL\Parsing\ASTNodes\IHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\Quantifier;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\Grammar\Arguments\ParseArguments;
 use Warrant\DSL\Parsing\Grammar\ReportsMissingSyntax;
 use Warrant\DSL\Parsing\Parsers\Parser;
 
 /**
- * The handle after `for` in `can(...)` and `check(...)`: `its <relation>`, or a
- * schema name with an optional row selector `schema(<arg>, …)`. A schema handle
- * without a row selector is unbound: it selects no rows.
+ * The handle after `for` in `can(...)` and `check(...)`: `its <relation>`,
+ * `their <relation>`, or a schema name with an optional row selector
+ * `schema(<arg>, …)`. A schema handle without a row selector is unbound: it
+ * selects no rows.
  *
  * The selector's arguments are bound positionally to the target schema's row
  * key, as a condition's arguments are bound to its parameters, and are read
@@ -23,7 +25,7 @@ use Warrant\DSL\Parsing\Parsers\Parser;
  * {@see \Warrant\DSL\Validation\SyntaxValidator}, along with whether the schema
  * or relation exists.
  *
- * Either may follow a quantifier, `any of` or `all of`, which the handle's
+ * Any of them may follow a quantifier, `any of` or `all of`, which the handle's
  * location covers. Whether the handle selects rows for it to count is left to
  * the validator, as an alias is.
  *
@@ -43,7 +45,13 @@ final class ParseHandle extends Parser
         if ($this->check(TokenType::ITS)) {
             $this->advance(); // consume 'its'
 
-            return new RelationHandleNode($this->nameOrMissing("a relation name after 'its'"), $quantifier, $this->locationEndingHere());
+            return new RowRelationHandleNode($this->nameOrMissing("a relation name after 'its'"), $quantifier, $this->locationEndingHere());
+        }
+
+        if ($this->check(TokenType::THEIR)) {
+            $this->advance(); // consume 'their'
+
+            return new UserRelationHandleNode($this->nameOrMissing("a relation name after 'their'"), $quantifier, $this->locationEndingHere());
         }
 
         $schemaKey = $this->nameOrMissing('a schema name');

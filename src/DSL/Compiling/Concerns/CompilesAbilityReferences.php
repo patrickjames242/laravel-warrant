@@ -11,7 +11,7 @@ use Warrant\DSL\Compiling\Units\AbilityUnit;
 use Warrant\DSL\Compiling\WhereClause\CompiledWhereClauseNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\Schema\Context\ContextPolicy;
 use Warrant\Schema\Types\Interfaces\IModelSchema;
@@ -154,7 +154,7 @@ trait CompilesAbilityReferences
            row matcher: the subquery may reach many rows, and the handle's
            quantifier says whether B must grant on any of them or all. No B model
            is in hand, so B's rules always go to SQL. */
-        if ($node->handle instanceof RelationHandleNode) {
+        if ($node->handle instanceof RowRelationHandleNode) {
             $handle = $node->handle;
             $this->assertSameConnection($ctx->queries, $bSchema, $bKey);
 

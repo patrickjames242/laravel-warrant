@@ -17,7 +17,7 @@ use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Resolution\KeyedSchemaId;
 use Warrant\Schema\Context\ContextPolicy;
@@ -109,7 +109,7 @@ trait CompilesCheckReferences
             aliases: ! $bSchema instanceof IRowSchema
                 ? $this->aliases($ctx)->enteringRowlessPredicate()
                 : $this->aliases($ctx)->enteringPredicate(
-                    $node->handle instanceof RelationHandleNode ? $node->handle->relation->name : $bKey,
+                    $node->handle instanceof RowRelationHandleNode ? $node->handle->relation->name : $bKey,
                     $node->alias?->name,
                     $bQualifier,
                 ),
@@ -121,7 +121,7 @@ trait CompilesCheckReferences
         /* As in a can(...), a relation replaces the row matcher and its quantifier
            says how many related rows must pass. The related rows are read from
            $ctx, A's frame, before the predicate's frame is entered. */
-        if ($node->handle instanceof RelationHandleNode) {
+        if ($node->handle instanceof RowRelationHandleNode) {
             $handle = $node->handle;
             $this->assertSameConnection($ctx->queries, $bSchema, $bKey);
 

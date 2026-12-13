@@ -16,12 +16,15 @@ use Warrant\DSL\Parsing\ASTNodes\IncludeInvocationNode;
 use Warrant\DSL\Parsing\ASTNodes\MissingArgumentNode;
 use Warrant\DSL\Parsing\ASTNodes\MissingExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
-use Warrant\DSL\Parsing\ASTNodes\RelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\Quantifier;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\SqlRef;
 use Warrant\DSL\Parsing\ASTNodes\RuleNode;
 use Warrant\DSL\Parsing\Diagnostic;
+use Warrant\DSL\Parsing\SyntaxProducer;
 use Warrant\DSL\Parsing\DiagnosticCode;
 use Warrant\DSL\Parsing\DiagnosticSeverity;
 use Warrant\DSL\Parsing\WarrantParser;
@@ -83,18 +86,43 @@ function analysisDiagnostics(string $source): array
     );
 }
 
+it('reads their <relation> as a user relation handle, with its quantifier, alias and with map', function () {
+    $either = WarrantParser::parse('if can(edit for all of their teams as t with org = @context org) or check(is_open for their team) they can edit')
+        ->children[0]->conditions;
+
+    expect($either->leftSide->handle)->toBeInstanceOf(UserRelationHandleNode::class)
+        ->and($either->leftSide->handle->relation->name)->toBe('teams')
+        ->and($either->leftSide->handle->quantifier())->toBe(Quantifier::All)
+        ->and($either->leftSide->handle->isRowBound())->toBeTrue()
+        ->and($either->leftSide->handle->rowSelector())->toBe([])
+        ->and($either->leftSide->alias?->name)->toBe('t')
+        ->and(array_map(static fn ($entry): string => $entry->key->name, $either->leftSide->contextMap))->toBe(['org'])
+        ->and($either->rightSide)->toBeInstanceOf(CrossSchemaConditionNode::class)
+        ->and($either->rightSide->handle)->toBeInstanceOf(UserRelationHandleNode::class)
+        ->and($either->rightSide->handle->relation->name)->toBe('team')
+        ->and($either->rightSide->handle->quantifier())->toBeNull();
+});
+
+it('reports a their with no relation name after it', function () {
+    $analysis = WarrantParser::analyze('if can(edit for their) they can edit', SyntaxProducer::editor('test.warrant'));
+
+    expect(array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->message, $analysis->diagnostics))
+        ->toHaveCount(1)
+        ->and($analysis->diagnostics[0]->message)->toContain("a relation name after 'their'");
+});
+
 it('reads its <relation> as a relation handle, with the alias and with map beside it', function () {
     $either = WarrantParser::parse('if can(view for its folder as f with org = @context org) or check(is_open for its folder) they can edit')
         ->children[0]->conditions;
 
     expect($either->leftSide)->toBeInstanceOf(CrossSchemaCanNode::class)
-        ->and($either->leftSide->handle)->toBeInstanceOf(RelationHandleNode::class)
+        ->and($either->leftSide->handle)->toBeInstanceOf(RowRelationHandleNode::class)
         ->and($either->leftSide->handle->relation->name)->toBe('folder')
         ->and($either->leftSide->handle->isRowBound())->toBeTrue()
         ->and($either->leftSide->alias?->name)->toBe('f')
         ->and(array_map(static fn ($entry): string => $entry->key->name, $either->leftSide->contextMap))->toBe(['org'])
         ->and($either->rightSide)->toBeInstanceOf(CrossSchemaConditionNode::class)
-        ->and($either->rightSide->handle)->toBeInstanceOf(RelationHandleNode::class)
+        ->and($either->rightSide->handle)->toBeInstanceOf(RowRelationHandleNode::class)
         ->and($either->rightSide->handle->relation->name)->toBe('folder')
         ->and($either->rightSide->alias)->toBeNull();
 });

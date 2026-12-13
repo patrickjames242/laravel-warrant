@@ -53,6 +53,7 @@ final class Lexer
         'with' => TokenType::WITH,
         'as' => TokenType::AS,
         'its' => TokenType::ITS,
+        'their' => TokenType::THEIR,
         'any' => TokenType::ANY,
         'all' => TokenType::ALL,
         'of' => TokenType::OF,
