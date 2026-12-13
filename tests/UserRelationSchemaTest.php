@@ -134,6 +134,17 @@ it('refuses a user relation attribute on matchKey', function () {
         ->toThrow(InvalidArgumentException::class, 'declares a vocabulary attribute on matchKey()');
 });
 
+it('refuses a user relation named by a word rule text reads as a keyword or a literal', function (string $schema, string $method, string $key) {
+    expect(fn () => new $schema)->toThrow(
+        InvalidArgumentException::class,
+        "User relation [{$schema}::{$method}] is named [{$key}], which rule text reads as a keyword or a literal.",
+    );
+})->with([
+    'a key of their' => [UrKeyedTheirSchema::class, 'team', 'their'],
+    'a key of null' => [UrKeyedNullSchema::class, 'team', 'null'],
+    'a method named all' => [UrMethodNamedAllSchema::class, 'all', 'all'],
+]);
+
 it('refuses an empty user relation key', function () {
     expect(fn () => new UserRelation(UrTeamSchema::class, ''))
         ->toThrow(InvalidArgumentException::class, 'UserRelation key cannot be empty.');
@@ -378,6 +389,33 @@ class UrRelationOnMatchKeySchema extends ModelSchema
 
     #[UserRelation(UrTeamSchema::class)]
     public function matchKey(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class UrKeyedTheirSchema extends GlobalSchema
+{
+    #[UserRelation(UrTeamSchema::class, key: 'their')]
+    public function team(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class UrKeyedNullSchema extends GlobalSchema
+{
+    #[UserRelation(UrTeamSchema::class, 'null')]
+    public function team(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class UrMethodNamedAllSchema extends GlobalSchema
+{
+    #[UserRelation(UrTeamSchema::class)]
+    public function all(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }

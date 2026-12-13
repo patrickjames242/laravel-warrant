@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
+use Warrant\DSL\Lexing\Lexer;
 
 /**
  * Implements {@see IProvidesRowRelations} over the schema's `#[RowRelation]`
@@ -81,6 +82,18 @@ trait ReflectsRowRelations
 
             $declared = $attributes[0]->newInstance();
             $key = $declared->key ?? Str::snake($method->getName());
+
+            if (Lexer::isReservedWord($key)) {
+                throw new InvalidArgumentException(sprintf(
+                    '%s [%s::%s] is named [%s], which rule text reads as a keyword or a literal. '
+                        .'Rename the method, or give the relation a key with #[%s(..., key: \'...\')].',
+                    'Row relation',
+                    static::class,
+                    $method->getName(),
+                    $key,
+                    'RowRelation',
+                ));
+            }
 
             if (isset($relations[$key])) {
                 throw new InvalidArgumentException(sprintf(

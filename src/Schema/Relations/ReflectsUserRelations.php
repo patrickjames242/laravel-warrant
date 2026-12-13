@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
+use Warrant\DSL\Lexing\Lexer;
 use Warrant\Schema\Conditions\Derived\DerivedCondition;
 use Warrant\Schema\Conditions\Global\GlobalCondition;
 use Warrant\Schema\Conditions\Row\RowCondition;
@@ -86,6 +87,18 @@ trait ReflectsUserRelations
 
             $declared = $attributes[0]->newInstance();
             $key = $declared->key ?? Str::snake($method->getName());
+
+            if (Lexer::isReservedWord($key)) {
+                throw new InvalidArgumentException(sprintf(
+                    '%s [%s::%s] is named [%s], which rule text reads as a keyword or a literal. '
+                        .'Rename the method, or give the relation a key with #[%s(..., key: \'...\')].',
+                    'User relation',
+                    static::class,
+                    $method->getName(),
+                    $key,
+                    'UserRelation',
+                ));
+            }
 
             if (isset($relations[$key])) {
                 throw new InvalidArgumentException(sprintf(

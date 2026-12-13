@@ -192,6 +192,7 @@ Thrown the first time a schema's user relations are reflected:
 - `Schema [%s] declares user relation [%s] more than once.`
 - `Schema [%s] declares [%s] as both a condition and a user relation; give them different names.`
 - `UserRelation key cannot be empty.`
+- `User relation [%s::%s] is named [%s], which rule text reads as a keyword or a literal. …`: a key, given or taken from the method's name, such as `their`, `all` or `null`. A row relation's key is refused the same way.
 
 Thrown the first time a schema is constructed, for a construct its type does not
 provide or a way of naming rows it lacks:

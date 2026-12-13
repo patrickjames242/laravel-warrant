@@ -125,6 +125,16 @@ it('refuses a row relation attribute on matchKey', function () {
         ->toThrow(InvalidArgumentException::class, 'declares a vocabulary attribute on matchKey()');
 });
 
+it('refuses a row relation named by a word rule text reads as a keyword or a literal', function (string $schema, string $method, string $key) {
+    expect(fn () => new $schema)->toThrow(
+        InvalidArgumentException::class,
+        "Row relation [{$schema}::{$method}] is named [{$key}], which rule text reads as a keyword or a literal.",
+    );
+})->with([
+    'a key of its' => [RrKeyedItsSchema::class, 'folder', 'its'],
+    'a method named of' => [RrMethodNamedOfSchema::class, 'of', 'of'],
+]);
+
 it('refuses an empty row relation key', function () {
     expect(fn () => new RowRelation(RrFolderSchema::class, ''))
         ->toThrow(InvalidArgumentException::class, 'RowRelation key cannot be empty.');
@@ -316,5 +326,27 @@ class RrRelationOnMatchKeySchema extends ModelSchema
     public function matchKey(RowConditionContext $c, mixed $key): ?BuilderContract
     {
         return $c->query->where($c->column('id'), '=', $key);
+    }
+}
+
+class RrKeyedItsSchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RowRelation(RrFolderSchema::class, key: 'its')]
+    public function folder(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class RrMethodNamedOfSchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RowRelation(RrFolderSchema::class)]
+    public function of(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
     }
 }
