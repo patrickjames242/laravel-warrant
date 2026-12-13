@@ -49,6 +49,12 @@ class DocumentSchema extends ModelSchema
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
     }
 
+    #[UserRelation(TeamSchema::class)]
+    public function team(UserRelationContext $c): Builder
+    {
+        return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
+    }
+
     public function rules(RuleProviderContext $context): string
     {
         return 'if is_suspended they cannot *';
@@ -118,6 +124,8 @@ if check(is_open for pay_periods(@context period_id)) they can submit
 if can(view for folders(@context f) with tenant_id = @context t) they can view
 if can(view for its folder) they can view
 if can(edit for all of its documents) they can archive
+if can(view for their team) they can view
+if check(is_active for any of their managed_teams) they can approve
 if can(read) they can comment
 
 @include requires_approval for view, edit
@@ -215,6 +223,7 @@ Build::rule()->if($visible)->ifNot(Build::can('manage')->for('departments', Ref:
 Build::rule()->ifCheck(fn ($check) => $check->if('is_open')->andIfNot('is_locked')->for('pay_periods', Ref::column('pay_period_id')));
 Build::rule()->ifCan(Build::can('view')->its('folder'))->theyCan('view');
 Build::rule()->ifCan(Build::can('edit')->allOfIts('documents'))->theyCan('archive');
+Build::rule()->ifCan(Build::can('view')->their('team'))->theyCan('view');
 Build::rule()->ifCheck(Build::check('is_staffed')->forAllOf('shift_days', Ref::column('team_id')))->theyCan('publish');
 
 Build::ruleSet('documents', function ($rule) {

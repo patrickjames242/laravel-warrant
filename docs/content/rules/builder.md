@@ -197,9 +197,14 @@ A reference names its target the same way for both:
 
 ```php
 ->for($schema, $key)        // the schema, and the row it selects
+->its('folder')             // the rows a row relation reaches
+->their('team')             // the rows a user relation reaches
 ->as('pp')                  // names the rows it selects
 ->with(['year' => 2026])    // context handed to the target schema
 ```
+
+`anyOfIts()`, `allOfIts()`, `anyOfTheir()` and `allOfTheir()` say how many of
+the rows must pass, as `any of` and `all of` do.
 
 `$schema` is a schema key, a schema, or a model, as a class or an instance. It is
 resolved through the registry where you write it.

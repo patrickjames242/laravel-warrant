@@ -111,8 +111,8 @@ for bindings. To change one, add a rule under
 
 ## Finding usages and renaming
 
-Find All References finds where rule text uses a condition, template, row
-relation, ability, constant or schema: `.warrant` files, `WARRANT` heredocs, and
+Find All References finds where rule text uses a condition, template, row or
+user relation, ability, constant or schema: `.warrant` files, `WARRANT` heredocs, and
 the rule text in PHP strings. It starts from any of the places that name it:
 
 - a condition or template method, `isOwner`, or a key given to its attribute,
@@ -135,7 +135,8 @@ class. Click it to list them.
 ```
 
 **Renaming.** Rename Symbol on a name in rule text, or on a key given to an
-attribute, renames the condition, template or row relation with every use. It
+attribute, renames the condition, template, or row or user relation with every
+use. It
 asks for the name rule text writes, `is_author`, and a method takes it in camel
 case, `isAuthor`. A method whose attribute gives a key keeps its name, and the
 key is renamed. Rename on a frame name renames the `as` that gives it and each

@@ -264,6 +264,74 @@ A relation may reach any number of rows. `its documents` passes when **any** of
 them passes, and `all of its documents` when there is at least one and every one
 passes. See [following a relation](/rules/references/#following-a-relation-with-its).
 
+## `#[UserRelation]`
+
+Marks a public method as a user relation: how the user being checked reaches
+rows of another schema. Rule text follows it by name after `their`, as in
+`can(view for their team)`. The name is the method name snake-cased, overridable
+with `key`.
+
+```php
+use Illuminate\Contracts\Database\Query\Builder;
+use Warrant\Schema\Relations\UserRelation;
+use Warrant\Schema\Relations\UserRelationContext;
+
+#[UserRelation(TeamSchema::class)]
+public function team(UserRelationContext $c): Builder
+{
+    return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
+}
+
+#[UserRelation(TeamSchema::class, key: 'home_team')]
+public function team(UserRelationContext $c): Builder { /* ... */ }
+```
+
+The first argument is the schema the relation reaches, and it is required. It
+must be a registered schema with rows.
+
+Any schema may declare one: a schema with rows, one without, or a
+[global schema](/schemas/global-schemas/), whose user relations every schema's
+rules may follow. A user relation is looked up as a condition is, so it may not
+share a name with a condition the same schema declares. It may share one with a
+row relation, since `its` and `their` never stand in the same place.
+
+The method takes exactly one parameter, the `UserRelationContext`:
+
+| Member | Is |
+|---|---|
+| `$c->relatedQuery` | the related schema's rows, to narrow to the ones related to the user |
+| `$c->userColumn('team_id')` | a column of the user being checked |
+| `$c->relatedColumn('id')` | a column of the related rows, qualified and quoted |
+| `$c->user` | the user being checked |
+| `$c->context` | the related schema's check context, with the reference's `with` map over it |
+
+`userColumn()` reads the user's own row. When one user is checked, it is a
+subquery on the users table for that user. When
+[`Warrant::filterUsers()`](/checking/filtering-users/) asks the question of every
+user at once, it is the column of each user's row, so the relation is correlated
+to the user being filtered.
+
+The method narrows `relatedQuery` and returns it, under the same limits as a row
+relation: only `where` clauses, at least one, and none of the related model's
+global scopes.
+
+A relation through a pivot table, the teams the user belongs to:
+
+```php
+#[UserRelation(TeamSchema::class)]
+public function teams(UserRelationContext $c): Builder
+{
+    return $c->relatedQuery->whereExists(fn ($pivot) => $pivot
+        ->from('team_user')
+        ->whereColumn('team_user.team_id', $c->relatedColumn('id'))
+        ->whereColumn('team_user.user_id', $c->userColumn('id')));
+}
+```
+
+`their teams` passes when **any** of them passes, and `all of their teams` when
+there is at least one and every one passes. See
+[following the user](/rules/references/#following-the-user-with-their).
+
 ## `AuthorizesWithWarrant`
 
 A trait rather than an attribute, on the user model:

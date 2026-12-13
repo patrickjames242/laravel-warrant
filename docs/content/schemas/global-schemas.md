@@ -12,9 +12,9 @@ check is made in the user's own tenant, whether the account is suspended: every
 schema's rules want to ask, and copying the condition into each schema means
 keeping every copy the same.
 
-A global schema declares them once. Its global conditions, derived conditions and
-rule templates may be used by name in any schema's rules, as if that schema
-declared them.
+A global schema declares them once. Its global conditions, derived conditions,
+rule templates and [user relations](/reference/attributes/#userrelation) may be
+used by name in any schema's rules, as if that schema declared them.
 
 ```php
 use Warrant\Schema\Conditions\Derived\DerivedCondition;
@@ -132,11 +132,13 @@ its own.
 Names are shared across kinds within a schema, as they are for any schema: a
 schema's `is_staff` row condition hides a global `is_staff` global condition.
 Conditions, templates and [constants](/schemas/constants/) are separate names.
+User relations are found the same way, after `their`: a schema's own `teams`
+hides a global's.
 
 ### No two globals share a name
 
-Two global schemas may not declare the same condition, the same template, or the
-same constant. The one listed later could never be found, so it is a mistake
+Two global schemas may not declare the same condition, the same template, the
+same user relation, or the same constant. The one listed later could never be found, so it is a mistake
 rather than an override, and every lookup that reaches the globals throws until
 one is renamed:
 

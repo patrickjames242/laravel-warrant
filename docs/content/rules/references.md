@@ -69,11 +69,13 @@ predicate holds a `can(...)`.
 ## The handle
 
 Both take the same handle after `for`: a schema key, optionally followed by a row
-selector, or `its` and a row relation of the schema the rule is for.
+selector, `its` and a row relation of the schema the rule is for, or `their` and
+a user relation.
 
 ```text
 can(view for folders(@context folder_id))   # one specific folder
 can(view for its folder)                    # the folder this document's relation reaches
+can(view for their team)                    # the team the user's relation reaches
 can(access for billing)                     # the schema as a whole, no row
 ```
 
@@ -159,6 +161,54 @@ passes. On a `check(...)` the related rows go by the relation's name, so a
 predicate can write `@column folder.owner_id`, or by an alias when the reference
 has one.
 
+## Following the user with `their`
+
+`its` starts from the row the rule is about. `their` starts from the user being
+checked. A schema declares how the user reaches another schema's rows with a
+[`#[UserRelation]`](/reference/attributes/#userrelation) method:
+
+```php
+#[UserRelation(TeamSchema::class)]
+public function team(UserRelationContext $c): Builder
+{
+    return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
+}
+```
+
+```warrant
+if can(view for their team) they can view
+if check(is_active for any of their managed_teams) they can approve
+```
+
+The team schema's rules run against the rows the method names. Since the relation
+starts from the user, it needs no row of the schema the rule is for: a schema with
+no rows may follow one, and so may a [no-row check](/checking/no-row/).
+
+A user relation is found as a condition is. Rule text written for a schema looks
+it up in that schema first, then in the [global schemas](/schemas/global-schemas/),
+so a relation every schema wants, such as the teams the user manages, is declared
+once on a global schema:
+
+```php
+final class TeamsSchema extends GlobalSchema
+{
+    #[UserRelation(TeamSchema::class)]
+    public function managedTeams(UserRelationContext $c): Builder
+    {
+        return $c->relatedQuery->where($c->relatedColumn('manager_id'), $c->userColumn('id'));
+    }
+
+    #[DerivedCondition]
+    public function managesAnActiveTeam(): string
+    {
+        return 'check(is_active for their managed_teams)';
+    }
+}
+```
+
+On a `check(...)` the related rows go by the relation's name, as they do after
+`its`, or by an alias when the reference has one.
+
 ## How many rows: `any of` and `all of`
 
 A handle that reaches rows may say how many of them must pass:
@@ -186,7 +236,8 @@ Under `not` the whole question is negated. `not can(edit for all of its document
 is true when some document fails or there are none. To say none passes, write
 `not can(edit for any of its documents)`.
 
-A quantifier needs rows to count, so it goes on `its` or on a row-bound handle.
+A quantifier needs rows to count, so it goes on `its`, on `their` or on a
+row-bound handle.
 On an unbound one it is rejected:
 
 ```text

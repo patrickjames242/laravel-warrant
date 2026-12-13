@@ -125,8 +125,8 @@ Tools, then Restart Warrant Language Server, restarts it.
 
 ## Renaming and finding usages
 
-With the language server running, a condition or template renames together
-with every place rule text uses it: `.warrant` files, `WARRANT` heredocs, and
+With the language server running, a condition, template, or row or user
+relation renames together with every place rule text uses it: `.warrant` files, `WARRANT` heredocs, and
 the rule text in PHP strings. Find Usages finds those places, for abilities
 and constants too. An ability or a constant is not renamed with its uses.
 The server looks each name up as validation does, so an `is_owner` that belongs

@@ -150,6 +150,40 @@ select * from "folders" where (
 Both subqueries are correlated to the folder being checked, so each reads only
 that folder's documents. Under negation the pair is wrapped in one `not (...)`.
 
+A `their` handle is the same `EXISTS`, narrowed by the user relation. It starts
+from the user, so for a check about one user it mentions nothing of the query it
+lands in, and the user's column is read by a subquery on the users table. Here
+the team schema grants `view` on a team that is not archived:
+
+```warrant
+for documents {
+    if can(view for their home_team) they can view
+}
+```
+
+```sql
+select * from "documents" where (
+    exists (
+        select * from "teams"
+        where "teams"."id" = (select "users"."team_id" from "users" where "users"."id" = 1)
+          and (not ("teams"."archived" = 1))
+    )
+)
+```
+
+Under [`Warrant::filterUsers()`](/checking/filtering-users/) the query is over
+the users themselves, and the subquery is correlated to each one:
+
+```sql
+select * from "users" where (
+    exists (
+        select * from "teams"
+        where "teams"."id" = "users"."team_id"
+          and (not ("teams"."archived" = 1))
+    )
+)
+```
+
 An unbound reference has nothing to correlate, so the target's boolean tree is
 spliced inline rather than wrapped in a subquery, which lets a target that decides
 outright fold into the caller's predicate instead of stopping at a literal.
@@ -187,8 +221,12 @@ Caught when the rule set is validated or compiled:
 - `as <alias>` needs a row to name.
 - `its <relation>` must name a `#[RowRelation]` of the schema the rule is for,
   and the relation must reach a registered schema with rows.
-- `any of` and `all of` need rows to count, so they go on `its` or a row-bound
-  handle.
+- `their <relation>` must name a `#[UserRelation]` of the schema the text was
+  written for or of a global schema, and the relation must reach a registered
+  schema with rows. Text a global schema answers with finds it among the global
+  schemas alone.
+- `any of` and `all of` need rows to count, so they go on `its`, `their` or a
+  row-bound handle.
 - A `check(...)` predicate is read against the target's vocabulary. It may not hold
   a constant, another `check(...)` or a `can(... for ...)`, and on an unbound handle
   it may not hold a row condition.
@@ -200,5 +238,5 @@ Caught at compile time:
 - A row selector that is a model of the wrong schema, or any object with no meaning
   as a row key.
 - A target on a different connection.
-- A row relation whose method adds no `where` clause, or adds a `join`.
+- A row or user relation whose method adds no `where` clause, or adds a `join`.
 - A cycle, or nesting deeper than 64.

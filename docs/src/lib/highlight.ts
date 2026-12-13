@@ -23,7 +23,7 @@ export interface Line {
   tokens: Token[]
 }
 
-const RULE_KEYWORDS = new Set(['if', 'when', 'otherwise', 'they', 'can', 'cannot', 'because', 'check', 'and', 'or', 'not', 'for', 'with', 'as', 'its', 'any', 'all', 'of'])
+const RULE_KEYWORDS = new Set(['if', 'when', 'otherwise', 'they', 'can', 'cannot', 'because', 'check', 'and', 'or', 'not', 'for', 'with', 'as', 'its', 'their', 'any', 'all', 'of'])
 const RULE_CONSTANTS = new Set(['true', 'false', 'null'])
 const PHP_KEYWORDS = new Set([
   'public',
@@ -119,7 +119,8 @@ const IDENTIFIER = /^[A-Za-z_][\w-]*$/
  * the way it does in an editor:
  *
  * - keywords, `@include`, and the `! * =` operators as keywords;
- * - the schema or relation after `for`, past any `any of`, `all of` or `its`
+ * - the schema or relation after `for`, past any `any of`, `all of`, `its` or
+ *   `their`
  *   (except an `@include`'s, which lists abilities), the frame in
  *   `@column <frame>.<column>`, and the ability list of a
  *   `can they <abilities> {` header as names of a type;
@@ -180,12 +181,12 @@ function highlightRule(line: string): Token[] {
 /**
  * The token naming what a handle reaches, given the significant tokens after its
  * `for`: the first, or the one after an `any of` or `all of` quantifier and an
- * `its`, when they are written.
+ * `its` or `their`, when they are written.
  */
 function handleTarget(rest: Token[]): Token | undefined {
   let n = 0
   if ((rest[n]?.text === 'any' || rest[n]?.text === 'all') && rest[n + 1]?.text === 'of') n += 2
-  if (rest[n]?.text === 'its') n += 1
+  if (rest[n]?.text === 'its' || rest[n]?.text === 'their') n += 1
   return rest[n]
 }
 

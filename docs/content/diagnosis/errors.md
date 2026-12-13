@@ -141,6 +141,7 @@ Each needs the values, so an editor, which has none, reports none of them.
 - `Ability [%s] is not declared by the schema.`
 - `Condition [%s] is declared by neither schema [%s] nor any global schema.`
 - `Schema [%s] declares no row relation [%s].`, after `its`, with the relations the schema declares as its hint.
+- `User relation [%s] is declared by neither schema [%s] nor any global schema.`, after `their`, with the closest user relations the text can see as its hint (or `is declared by no global schema; …`, for `their` in a global schema's answer).
 - `Condition [%s] is declared by no global schema; the text global schema [%s] answers with looks only in the global schemas.`: a name in what a global schema's template or derived condition answered with, which is looked up in the global schemas alone.
 - `Condition [%s] requires at least %d argument(s), but the rule supplied %d.`
 - `Condition [%s] takes at most %d argument(s), but the rule supplied %d.`: more arguments than the method has parameters for, when its last is not variadic.
@@ -184,6 +185,14 @@ Thrown the first time a schema's conditions are reflected:
 - `Condition method [%s::%s] must accept a [%s] as its first parameter.`
 - `Schema [%s] declares condition [%s] more than once; conditions of every kind share one set of names.`
 
+Thrown the first time a schema's user relations are reflected:
+
+- `Method [%s::%s] cannot be both a user relation and %s.` (`a condition`, `a row relation` or `a rule template`)
+- `User relation [%s::%s] must take exactly one parameter, a [Warrant\Schema\Relations\UserRelationContext].`
+- `Schema [%s] declares user relation [%s] more than once.`
+- `Schema [%s] declares [%s] as both a condition and a user relation; give them different names.`
+- `UserRelation key cannot be empty.`
+
 Thrown the first time a schema is constructed, for a construct its type does not
 provide or a way of naming rows it lacks:
 
@@ -218,6 +227,12 @@ From the compiler, on what a condition emitted:
 - `Condition [%s] on schema [%s] returned null, answering unknown, but also added a where clause; return the builder it constrained, or answer unknown without constraining it.`
 
 That last one is nearly always a missing `return`.
+
+From the compiler, on what a user relation did:
+
+- `User relation [%s] on schema [%s] must return the query it constrained; it returned a [%s].`
+- `User relation [%s] on schema [%s] may only add where clauses, but it emitted a [%s]; ...`
+- `User relation [%s] on schema [%s] added no where clause; a relation must narrow the related rows to the ones related to the user, as in $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('%s_id')).`
 
 From `userColumn()`, when it reads the user's row:
 

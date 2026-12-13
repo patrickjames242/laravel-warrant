@@ -161,7 +161,8 @@ Above each condition or template method, ability constant and schema class, a
 code lens counts its uses in rule text. Click it to list them.
 
 **Renaming.** Rename Symbol (F2) on a name in rule text, or on a key given to an
-attribute, renames the condition or template with every use. From rule text it
+attribute, renames the condition, template, or row or user relation with every
+use. From rule text it
 asks for the name rule text writes, `is_author`, and the method takes it in
 camel case, `isAuthor`, as do the PHP calls to it that the PHP extension finds.
 A method whose attribute gives a key keeps its name, and the key is renamed.

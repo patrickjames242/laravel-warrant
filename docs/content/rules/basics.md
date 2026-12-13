@@ -83,7 +83,7 @@ dot only ever stands between a schema's key and one of its
 
 These cannot be used as an exact ability or condition name: `if`, `they`, `can`,
 `cannot`, `because`, `check`, `and`, `or`, `not`, `for`, `with`, `as`, `its`,
-`any`, `all`, `of`, `true`, `false`, `null`. A name may still contain or start with
+`their`, `any`, `all`, `of`, `true`, `false`, `null`. A name may still contain or start with
 one, so `canonical`, `cannot_publish`, `anyone` and `is_and_something` are all
 fine. A schema declaring an ability or a constant by one of these names is
 refused when the schema is read.
