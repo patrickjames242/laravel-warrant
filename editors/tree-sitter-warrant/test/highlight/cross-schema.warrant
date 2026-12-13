@@ -1,0 +1,32 @@
+for documents {
+    if check(is_shared for any of its folder as f with org = @context org_id) they can view
+    #  ^ keyword
+    #        ^ function
+    #                  ^ keyword
+    #                      ^ keyword
+    #                          ^ keyword
+    #                             ^ keyword
+    #                                 ^ type
+    #                                        ^ keyword
+    #                                           ^ type
+    #                                             ^ keyword
+    #                                                  ^ property
+    #                                                      ^ operator
+    #                                                        ^ variable.special
+    #                                                                 ^ property
+    #       ^ punctuation.bracket
+    if can(edit for all of folders(@column f.folder_id) as g) they can edit
+    #  ^ keyword
+    #      ^ function
+    #               ^ keyword
+    #                      ^ type
+    #                              ^ variable.special
+    #                                      ^ type
+    #                                       ^ punctuation.delimiter
+    #                                        ^ property
+    if can view they can share
+    #      ^ function
+    #                    ^ function
+    if check(is_open for its parent) they can view
+    #                        ^ type
+}

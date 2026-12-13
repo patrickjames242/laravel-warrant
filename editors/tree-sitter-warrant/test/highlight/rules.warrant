@@ -1,0 +1,22 @@
+# A comment
+# <- comment
+for documents {
+# <- keyword
+#   ^ type
+    if is_owner and not in_team('sales', :team) they can view, *
+    # <- keyword
+    #  ^ function
+    #           ^ keyword
+    #               ^ keyword
+    #                   ^ function
+    #                           ^ string
+    #                                    ^ variable.special
+    #                                           ^ keyword
+    #                                                ^ keyword
+    #                                                    ^ function
+    #                                                          ^ operator
+    they cannot delete because 'Locked \'now\''
+    #                  ^ keyword
+    #                          ^ string
+    #                                  ^ string.escape
+}

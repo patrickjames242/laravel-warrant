@@ -4,6 +4,22 @@ Changes to the `laravel-warrant` package. Releases up to v4.3.4 are described in
 the [GitHub releases](https://github.com/patrickjames242/laravel-warrant/releases).
 The VS Code extension keeps its own changelog in `editors/vscode/CHANGELOG.md`.
 
+## Unreleased
+
+### Added
+
+- A Zed extension, in `editors/zed/`, with a tree-sitter grammar in
+  `editors/tree-sitter-warrant/`. It highlights `.warrant` files, `WARRANT`
+  heredocs and the SQL in `@sql`, and starts the language server for `.warrant`
+  files, and for PHP files in a project that turns it on.
+- The language server's `usageRequests` option answers the protocol's
+  references, rename, prepare rename, document highlight and code lens requests,
+  from the usages it finds for the VS Code and PhpStorm clients. A refused
+  rename fails with the reason, and the code lenses are asked for again when the
+  schemas change.
+- The language server's `ruleTextTokens` option colours every token of the rule
+  text in a PHP file with semantic tokens, for an editor with no grammar for it.
+
 ## 4.14.0 — 2026-11-30
 
 ### Removed

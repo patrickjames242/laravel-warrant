@@ -17,25 +17,34 @@ in sync.
 |---|---|---|---|---|---|
 | [VS Code](/editors/vscode/) | yes | yes | yes | yes | yes |
 | [PhpStorm](/editors/phpstorm/) | yes | yes | yes | yes | yes, 2024.2 or later |
+| [Zed](/editors/zed/) | yes | yes | with semantic tokens on | with semantic tokens on | yes |
 | Sublime Text | yes | no | no | no | through an LSP client |
 
 The columns before the last are highlighting. The [language server](/editors/language-server/)
 adds diagnostics, hover, completion and go-to-definition, checked against your
 schemas, in `.warrant` files and in rule text inside PHP alike, renaming and
-finding usages in [PhpStorm](/editors/phpstorm/#renaming-and-finding-usages) and
-[VS Code](/editors/vscode/#renaming-and-finding-usages), and
+finding usages in [PhpStorm](/editors/phpstorm/#renaming-and-finding-usages),
+[VS Code](/editors/vscode/#renaming-and-finding-usages) and
+[Zed](/editors/zed/#finding-usages-and-renaming), and
 [formatting](/editors/formatting/), which every editor can also run from the
 command line. With the language server, rule text returned from a method is
 checked in every editor, even where it is not highlighted.
 
-## The grammar
+## The grammars
 
 `editors/vscode/syntaxes/warrant.tmLanguage.json` is the canonical TextMate
 grammar. VS Code and Sublime read it directly. PhpStorm has a small native plugin,
 in `editors/phpstorm/`, whose lexer mirrors the same token rules.
 
-The token rules are therefore written down twice, and a change to the language
-means updating both.
+Zed has no TextMate support: every language it highlights is defined by a
+tree-sitter grammar, a real generated parser, plus queries mapping the syntax tree
+to theme colours. That grammar lives in `editors/tree-sitter-warrant/` and the
+extension around it in `editors/zed/`. Its colours follow the TextMate ones, so a
+rule looks the same in every editor.
+
+The language is therefore written down three times, and a change to it means
+updating all three. Everything past colouring comes from the language server, so
+no editor needs a fourth copy.
 
 ## What triggers highlighting
 
@@ -60,9 +69,10 @@ $rules = Warrant::parse(<<<'WARRANT'
 WARRANT)->validate()->ruleSet();
 ```
 
-That works in VS Code and PhpStorm.
+That works in VS Code, PhpStorm and Zed.
 
-**A string where rule text is expected**, in VS Code and PhpStorm: the first
+**A string where rule text is expected**, in VS Code and PhpStorm, and in Zed
+through the language server's semantic tokens: the first
 argument of `warrant()`, `Warrant::parse()` and the other parsing calls, with no
 label needed:
 
@@ -70,7 +80,7 @@ label needed:
 warrant('is_owner or in_team(:team)', ['team' => $team]);
 ```
 
-VS Code and PhpStorm also highlight rule text a schema method returns. See
+VS Code, PhpStorm and Zed also highlight rule text a schema method returns. See
 [highlighting rules in PHP](/editors/heredocs/) for exactly what counts.
 
 ## Not shipped with the package

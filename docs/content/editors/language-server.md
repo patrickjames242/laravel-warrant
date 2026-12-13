@@ -9,8 +9,8 @@ sidebar:
 
 The package ships a language server, so an editor can check rule text against
 your schemas as you type. It runs from your project's `vendor/bin`, and the
-[VS Code](/editors/vscode/) extension and [PhpStorm](/editors/phpstorm/) plugin
-start it for you.
+[VS Code](/editors/vscode/) extension, the [PhpStorm](/editors/phpstorm/) plugin
+and the [Zed](/editors/zed/) extension start it for you.
 
 It runs on the machine your editor runs on, with PHP 8.2 or later. That PHP need
 not be the one your project requires, nor the one in your project's container: the
@@ -46,8 +46,9 @@ its other packages and its extensions do not matter to it.
   and from a frame name in `@column d2.id` to the `as d2` that names it.
 - **Usages** of a condition, template, row relation, ability, constant or schema across the project's
   rule text, and every place a context key or frame name is written,
-  which [PhpStorm](/editors/phpstorm/#renaming-and-finding-usages) and
-  [VS Code](/editors/vscode/#renaming-and-finding-usages) rename and find
+  which [PhpStorm](/editors/phpstorm/#renaming-and-finding-usages),
+  [VS Code](/editors/vscode/#renaming-and-finding-usages) and
+  [Zed](/editors/zed/#finding-usages-and-renaming) rename and find
   usages with. It reads every `.warrant` and PHP file in the project but
   those under `vendor/`, `node_modules/`, `storage/`, `.git/` and `.idea/`, and
   any git worktree inside the project, which is another checkout of the same code.
@@ -56,8 +57,9 @@ its other packages and its extensions do not matter to it.
 - **An outline** of the `for` blocks, ability blocks, rules and `@include`s in a
   file.
 - **Semantic colours** for constants. A bare constant looks like a condition's
-  name in an argument and like an ability where abilities go, so no grammar can
-  colour it; the server marks each one, and the editor colours it as a constant.
+  name in an argument, so no grammar can colour it; the server marks each one,
+  and the editor colours it as a constant. An editor that has no grammar for the
+  Warrant inside PHP strings can ask for every token of it instead.
 - **Formatting** of a `.warrant` file, and of the rule text in a PHP file as the
   `source.format.warrant` code action. See [formatting](/editors/formatting/).
 
@@ -158,8 +160,8 @@ The editor setting `vocabulary` chooses between them:
 | `static` | Reads source only. Never runs your code. |
 | `off` | Learns no schemas. Checks syntax, and the rules that need no schema. |
 
-`auto` runs your project's code. VS Code only starts the server in a trusted
-workspace.
+`auto` runs your project's code. VS Code and Zed only start the server in a
+trusted workspace.
 
 ## Running it from another editor
 
@@ -170,15 +172,32 @@ php vendor/bin/warrant-language-server
 ```
 
 It speaks LSP over standard input and output, takes no arguments, and should be
-started in the project's root. Send the `vocabulary` setting as
-`initializationOptions`:
+started in the project's root. Send its options as `initializationOptions`:
 
 ```json
-{ "vocabulary": "auto" }
+{ "vocabulary": "auto", "usageRequests": true, "ruleTextTokens": true }
 ```
+
+| Option | Default | What it does |
+|---|---|---|
+| `vocabulary` | `auto` | How the server learns your schemas, as above. |
+| `usageRequests` | `false` | Answer the protocol's references, rename, document highlight and code lens requests from the server's own usages. VS Code and PhpStorm find usages themselves, through the requests below, and leave it off; Zed turns it on. |
+| `ruleTextTokens` | `false` | Make the semantic tokens of a PHP file cover every token of its rule text, each with a standard type such as `keyword`, `string` or `function`, for an editor with no grammar for the Warrant inside PHP strings. A `.warrant` file keeps its constants alone, since an editor that reads it has a grammar for it. |
 
 Send it both `.warrant` and `.php` documents. It finds the rule text in a PHP file
 itself.
+
+With `usageRequests`, references and rename start from a name in rule text, and
+in a PHP file from what declares one: a method's, constant's or class's name, a
+key given to an attribute, or an ability constant's value. Rename leaves a
+method's own name to the editor's PHP support, and renames a method by its
+declaration alone. The strings given to Warrant's builders, as in
+`->if('is_owner')`, are offered with a condition's rename only to an editor that
+takes change annotations, each needing the user to confirm it. A code lens counts
+the uses of each declaration in a PHP file and lists them through
+`editor.action.showReferences`, and the server asks for the lenses again when
+the schemas change, if the editor can be asked. A rename the server refuses
+fails with code `-32803` and the reason.
 
 Beside the protocol's requests, it answers two of its own, which name a
 declaration as PHP knows it, by its file and the method or constant in it that
@@ -192,11 +211,10 @@ declares it:
 
 ## What it does not do
 
-- It does not answer the protocol's rename or find-references requests. PhpStorm
-  renames through `warrant/usages`; other editors do not rename rule text yet.
+- It does not answer the protocol's rename or find-references requests unless
+  `usageRequests` asks it to.
 - It does not complete column names after `@column`, because a column is part of
   your database, not your schema's vocabulary.
-- It does not format rule text.
 - It does not expand templates or derived conditions, so a mistake inside the rule
   text a template answers with is reported where the template is written, not
   where it is included. A test that runs a check, which expands the rules, catches

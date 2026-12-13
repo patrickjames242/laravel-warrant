@@ -2,18 +2,23 @@
 
 namespace Warrant\LanguageServer\Protocol;
 
+use Closure;
 use Throwable;
 use Warrant\LanguageServer\Documents\Document;
 use Warrant\LanguageServer\Documents\Uri;
 use Warrant\LanguageServer\Features\CodeActions;
+use Warrant\LanguageServer\Features\CodeLenses;
 use Warrant\LanguageServer\Features\Completion;
 use Warrant\LanguageServer\Features\Definition;
 use Warrant\LanguageServer\Features\Diagnostics;
+use Warrant\LanguageServer\Features\DocumentHighlights;
 use Warrant\LanguageServer\Features\DocumentSymbols;
 use Warrant\LanguageServer\Features\Formatting;
 use Warrant\LanguageServer\Features\Hover;
 use Warrant\LanguageServer\Features\InlayHints;
 use Warrant\LanguageServer\Features\Occurrences;
+use Warrant\LanguageServer\Features\References;
+use Warrant\LanguageServer\Features\Rename;
 use Warrant\LanguageServer\Features\SemanticTokens;
 use Warrant\LanguageServer\Features\Usages;
 use Warrant\LanguageServer\Vocabulary\ApplicationVocabularyProcess;
@@ -40,6 +45,7 @@ final class Server
     private const METHOD_NOT_FOUND = -32601;
     private const INTERNAL_ERROR = -32603;
     private const SERVER_NOT_INITIALIZED = -32002;
+    private const REQUEST_FAILED = -32803;
 
     /** The `FileChangeType` of a file changed in place, not created or deleted. */
     private const FILE_CHANGED = 2;
@@ -79,6 +85,29 @@ final class Server
 
     /** Whether the editor takes completions written as snippets. */
     private bool $takesSnippets = false;
+
+    /**
+     * Whether the editor asked the server to answer the standard references,
+     * rename, document highlight and code lens requests, with the
+     * `usageRequests` initialization option. An editor that finds usages
+     * through `warrant/usages` itself leaves it off.
+     */
+    private bool $usageRequests = false;
+
+    /**
+     * Whether the editor asked for every token of the rule text in a PHP file
+     * as a semantic token, with the `ruleTextTokens` initialization option.
+     */
+    private bool $ruleTextTokens = false;
+
+    /** Whether the editor takes change annotations in a workspace edit. */
+    private bool $takesChangeAnnotations = false;
+
+    /** Whether the editor can be asked to request its code lenses again. */
+    private bool $canRefreshCodeLenses = false;
+
+    /** Whether the schemas have changed since the editor last asked for code lenses. */
+    private bool $codeLensesStale = false;
 
     private int $nextRequestId = 1;
 
@@ -202,6 +231,10 @@ final class Server
             if ($id !== null) {
                 $this->transport->send(['id' => $id, 'error' => ['code' => self::METHOD_NOT_FOUND, 'message' => "Unhandled method {$method}."]]);
             }
+        } catch (RequestFailed $failure) {
+            if ($id !== null) {
+                $this->transport->send(['id' => $id, 'error' => ['code' => self::REQUEST_FAILED, 'message' => $failure->getMessage()]]);
+            }
         } catch (Throwable $error) {
             $this->log("{$method} failed: {$error->getMessage()} at {$error->getFile()}:{$error->getLine()}");
 
@@ -245,7 +278,7 @@ final class Server
             'textDocument/completion' => ['isIncomplete' => false, 'items' => $document === null ? [] : Completion::at($this->workspace, $document, $position, $this->takesSnippets)],
             'textDocument/inlayHint' => $document === null ? [] : InlayHints::in($this->workspace, $document, is_array($params['range'] ?? null) ? $params['range'] : []),
             'textDocument/documentSymbol' => $document === null ? [] : DocumentSymbols::of($this->workspace, $document),
-            'textDocument/semanticTokens/full' => ['data' => $document === null ? [] : SemanticTokens::of($this->workspace, $document)],
+            'textDocument/semanticTokens/full' => ['data' => $document === null ? [] : SemanticTokens::of($this->workspace, $document, $this->ruleTextTokens)],
             'textDocument/codeAction' => $document === null ? [] : [
                 ...CodeActions::for($this->workspace, $document, is_array($params['context'] ?? null) ? $params['context'] : []),
                 ...Formatting::codeActions($document, is_array($params['context'] ?? null) ? $params['context'] : [], $this->workspace->root),
@@ -254,8 +287,52 @@ final class Server
             'warrant/declaration' => $document === null ? null : Usages::declarationAt($this->workspace, $document, $position),
             'warrant/usages' => $this->usages($params),
             'warrant/occurrences' => $document === null ? null : Occurrences::at($this->workspace, $document, $position),
+            'textDocument/references' => $this->usageRequest(static fn (Workspace $workspace, Document $document): ?array => References::at($workspace, $document, $position, (bool) ($params['context']['includeDeclaration'] ?? false)), $document),
+            'textDocument/prepareRename' => $this->usageRequest(static fn (Workspace $workspace, Document $document): ?array => Rename::prepare($workspace, $document, $position), $document),
+            'textDocument/rename' => $this->usageRequest(fn (Workspace $workspace, Document $document): ?array => Rename::edits($workspace, $document, $position, (string) ($params['newName'] ?? ''), $this->takesChangeAnnotations), $document),
+            'textDocument/documentHighlight' => $this->usageRequest(static fn (Workspace $workspace, Document $document): ?array => DocumentHighlights::at($workspace, $document, $position), $document),
+            'textDocument/codeLens' => $this->usageRequest(fn (Workspace $workspace, Document $document): array => $this->codeLenses($document), $document) ?? [],
             default => $isRequest ? throw new MethodNotFound : null,
         };
+    }
+
+    /**
+     * The answer $answer gives for $document to one of the standard usage
+     * requests, when the editor asked the server to answer those.
+     *
+     * @param Closure(Workspace, Document): mixed $answer
+     *
+     * @throws MethodNotFound When the editor did not ask for them.
+     */
+    private function usageRequest(Closure $answer, ?Document $document): mixed
+    {
+        if (! $this->usageRequests) {
+            throw new MethodNotFound;
+        }
+
+        if ($document === null) {
+            return null;
+        }
+
+        // Without hearing of files changed, created and deleted, the project is searched afresh each time.
+        if (! $this->canWatchFiles) {
+            $this->workspace->forgetProjectFiles();
+        }
+
+        return $answer($this->workspace, $document);
+    }
+
+    /**
+     * The code lenses of $document, which count the uses of the schemas as they
+     * are known now.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function codeLenses(Document $document): array
+    {
+        $this->codeLensesStale = false;
+
+        return CodeLenses::of($this->workspace, $document);
     }
 
     private function shutDown(): null
@@ -322,6 +399,10 @@ final class Server
         $this->canWatchFiles = (bool) ($params['capabilities']['workspace']['didChangeWatchedFiles']['dynamicRegistration'] ?? false);
         $this->canRegisterFormatting = (bool) ($params['capabilities']['textDocument']['formatting']['dynamicRegistration'] ?? false);
         $this->takesSnippets = (bool) ($params['capabilities']['textDocument']['completion']['completionItem']['snippetSupport'] ?? false);
+        $this->takesChangeAnnotations = (bool) ($params['capabilities']['workspace']['workspaceEdit']['changeAnnotationSupport'] ?? false);
+        $this->canRefreshCodeLenses = (bool) ($params['capabilities']['workspace']['codeLens']['refreshSupport'] ?? false);
+        $this->usageRequests = (bool) ($params['initializationOptions']['usageRequests'] ?? false);
+        $this->ruleTextTokens = (bool) ($params['initializationOptions']['ruleTextTokens'] ?? false);
         $this->initialized = true;
 
         return [
@@ -332,12 +413,18 @@ final class Server
                 'definitionProvider' => true,
                 'documentSymbolProvider' => true,
                 'inlayHintProvider' => true,
-                'semanticTokensProvider' => ['legend' => SemanticTokens::legend(), 'full' => true],
+                'semanticTokensProvider' => ['legend' => SemanticTokens::legend($this->ruleTextTokens), 'full' => true],
                 'completionProvider' => ['triggerCharacters' => [' ', '(', '@', '.', ',']],
                 'codeActionProvider' => ['codeActionKinds' => ['quickfix', Formatting::KIND]],
                 /* Registered later for `.warrant` files only when the editor can
                    take that, so it is never offered as a PHP formatter. */
                 'documentFormattingProvider' => ! $this->canRegisterFormatting,
+                ...($this->usageRequests ? [
+                    'referencesProvider' => true,
+                    'renameProvider' => ['prepareProvider' => true],
+                    'documentHighlightProvider' => true,
+                    'codeLensProvider' => ['resolveProvider' => false],
+                ] : []),
             ],
             'serverInfo' => ['name' => 'warrant-language-server'],
         ];
@@ -492,6 +579,13 @@ final class Server
         }
 
         $this->stale = [];
+
+        /* The lenses count uses as the schemas say, so the editor asks for them
+           again once the schemas have changed. */
+        if ($this->codeLensesStale && $this->usageRequests && $this->canRefreshCodeLenses) {
+            $this->codeLensesStale = false;
+            $this->transport->send(['id' => 'warrant-'.$this->nextRequestId++, 'method' => 'workspace/codeLens/refresh']);
+        }
     }
 
     /**
@@ -633,6 +727,7 @@ final class Server
     {
         if ($this->workspace->useVocabulary($vocabulary)) {
             $this->markEveryDocumentStale();
+            $this->codeLensesStale = true;
         }
     }
 

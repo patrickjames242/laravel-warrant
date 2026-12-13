@@ -26,12 +26,14 @@ $rules = Warrant::parse(<<<'WARRANT'
 WARRANT)->validate()->ruleSet();
 ```
 
-This works in VS Code and PhpStorm.
+This works in VS Code, PhpStorm and Zed.
 
 ## Strings where rule text is expected
 
 In VS Code and PhpStorm, the rule-text argument of a parsing call is highlighted
-without any label. It may be a single- or double-quoted string, or a heredoc with
+without any label. Zed colours it too, through the
+[language server's semantic tokens](/editors/zed/#in-php), once they are turned
+on for PHP. It may be a single- or double-quoted string, or a heredoc with
 any label:
 
 ```php

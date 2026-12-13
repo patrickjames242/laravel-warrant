@@ -15,8 +15,10 @@ not part of the runtime library.
 | `vscode/` | The VS Code extension: grammar, PHP injection, and the client that starts the language server. Publishable to the VS Code Marketplace. |
 | `vscode/syntaxes/warrant.tmLanguage.json` | **The canonical TextMate grammar.** Shared by every editor that speaks TextMate. |
 | `phpstorm/` | The PhpStorm plugin: highlighting, PHP injection, and the client that starts the language server. |
+| `tree-sitter-warrant/` | The tree-sitter grammar Zed highlights with. |
+| `zed/` | The Zed extension: the grammar's queries, and the launcher that starts the language server. |
 
-## One grammar, three editors
+## One TextMate grammar, three editors
 
 `vscode/syntaxes/warrant.tmLanguage.json` is a TextMate grammar — a format VS
 Code, PhpStorm, and Sublime all understand:
@@ -26,10 +28,13 @@ Code, PhpStorm, and Sublime all understand:
   token rules, which PSI injection into PHP needs (see `phpstorm/README.md`).
 - **Sublime** — drop the grammar in `Packages/User`.
 
-So the token rules are written down twice in this directory, in the grammar and
-in PhpStorm's lexer, and a change to the DSL means updating both. Everything
-beyond colouring comes from the language server, so no editor needs a third
-copy.
+Zed has no TextMate support, so it highlights with the tree-sitter grammar in
+`tree-sitter-warrant/` (see `zed/README.md`).
+
+So the token rules are written down three times in this directory, in the
+TextMate grammar, in PhpStorm's lexer and in the tree-sitter grammar, and a change
+to the DSL means updating all three. Everything beyond colouring comes from the
+language server, so no editor needs a fourth copy.
 
 ## What triggers highlighting
 
@@ -40,8 +45,9 @@ copy.
       if is_self they can edit
       WARRANT
   ```
-  Works in VS Code and PhpStorm.
-- **Inside PHP, where rule text is expected** — VS Code and PhpStorm only. A
+  Works in VS Code, PhpStorm and Zed.
+- **Inside PHP, where rule text is expected** — VS Code and PhpStorm, and Zed
+  through the language server's semantic tokens. A
   string literal, or a heredoc/nowdoc of any label, is highlighted when it is the
   first argument of `warrant()`, `Warrant::parse()`, `WarrantSyntax::parse()`,
   `WarrantParser::parse()`, or a builder's raw methods, `->ifRaw()` to `->orIfNotRaw()`:
@@ -72,6 +78,7 @@ so no client maps positions.
 |------|------|
 | VS Code | `vscode/src/extension.ts` |
 | PhpStorm | `phpstorm/src/main/kotlin/com/warrant/phpstorm/lsp/` (2024.2 and later) |
+| Zed | `zed/src/` |
 
 Any other editor with an LSP client can run `php vendor/bin/warrant-language-server`
 from the project root. The docs page `docs/content/editors/language-server.md`

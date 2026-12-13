@@ -1,0 +1,25 @@
+for documents {
+    if within(10, -2.5, true, false, null, users.MAX_SEATS, PAGE_SIZE) they can view
+    #  ^ function
+    #         ^ number
+    #             ^ number
+    #                   ^ boolean
+    #                         ^ boolean
+    #                                ^ constant
+    #                                      ^ type
+    #                                           ^ punctuation.delimiter
+    #                                            ^ constant
+    #                                                       ^ constant
+    #           ^ punctuation.delimiter
+    if matches(@sql "status = 'open'", @column status) they can edit
+    #          ^ variable.special
+    #               ^ string
+    #                                  ^ variable.special
+    #                                          ^ property
+    they cannot archive because :reason
+    #           ^ function
+    #                           ^ variable.special
+    they cannot delete because messages.LOCKED
+    #                          ^ type
+    #                                   ^ constant
+}

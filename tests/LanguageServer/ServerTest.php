@@ -323,3 +323,98 @@ it('answers semantic token requests with the legend it announced, and none for a
         ->and(responseTo($sent, 2)['result'])->toBe(['data' => [0, 27, 13, 0, 1]])
         ->and(responseTo($sent, 3)['result'])->toBe(['data' => []]);
 });
+
+/**
+ * The handshake of an editor that asks the server to answer the standard usage
+ * requests and colour all its rule text, as Zed does.
+ *
+ * @param array<string, mixed> $capabilities The editor's capabilities.
+ * @return list<array<string, mixed>>
+ */
+function usageHandshake(array $capabilities = []): array
+{
+    return [
+        ['id' => 1, 'method' => 'initialize', 'params' => [
+            'rootUri' => Uri::fromPath(fixtureRoot()),
+            'capabilities' => $capabilities,
+            'initializationOptions' => ['vocabulary' => 'static', 'usageRequests' => true, 'ruleTextTokens' => true],
+        ]],
+        ['method' => 'initialized', 'params' => []],
+    ];
+}
+
+it('answers the standard usage requests only for an editor that asks it to', function () {
+    $uri = Uri::fromPath(fixtureRoot().'/rules.warrant');
+    $requests = [
+        ['method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'warrant', 'version' => 1, 'text' => 'for documents { if is_owner they can view }']]],
+        ['id' => 2, 'method' => 'textDocument/references', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 0, 'character' => 21], 'context' => ['includeDeclaration' => true]]],
+        ['id' => 3, 'method' => 'textDocument/prepareRename', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 0, 'character' => 21]]],
+        ['id' => 4, 'method' => 'textDocument/documentHighlight', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 0, 'character' => 21]]],
+        ['id' => 5, 'method' => 'textDocument/codeLens', 'params' => ['textDocument' => ['uri' => $uri]]],
+    ];
+
+    [$without] = serve([...handshake(), ...$requests]);
+    [$with] = serve([...usageHandshake(), ...$requests]);
+
+    expect(responseTo($without, 1)['result']['capabilities'])->not->toHaveKeys(['referencesProvider', 'renameProvider', 'documentHighlightProvider', 'codeLensProvider'])
+        ->and(responseTo($without, 2)['error']['code'])->toBe(-32601)
+        ->and(responseTo($without, 5)['error']['code'])->toBe(-32601)
+        ->and(responseTo($with, 1)['result']['capabilities'])->toMatchArray([
+            'referencesProvider' => true,
+            'renameProvider' => ['prepareProvider' => true],
+            'documentHighlightProvider' => true,
+            'codeLensProvider' => ['resolveProvider' => false],
+        ])
+        ->and(responseTo($with, 2)['result'])->toHaveCount(6)
+        ->and(responseTo($with, 3)['result']['placeholder'])->toBe('is_owner')
+        ->and(responseTo($with, 4)['result'])->toBeNull()
+        ->and(responseTo($with, 5)['result'])->toBe([]);
+});
+
+it('announces the rule-text legend to an editor that asks for every token', function () {
+    [$sent] = serve(usageHandshake());
+
+    expect(responseTo($sent, 1)['result']['capabilities']['semanticTokensProvider']['legend']['tokenTypes'])->toContain('keyword', 'function', 'property');
+});
+
+it('fails a refused rename with the reason, as a request that failed', function () {
+    $uri = Uri::fromPath(fixtureRoot().'/rules.warrant');
+
+    [$sent] = serve([
+        ...usageHandshake(),
+        ['method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'warrant', 'version' => 1, 'text' => 'for documents { they can archive }']]],
+        ['id' => 2, 'method' => 'textDocument/prepareRename', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 0, 'character' => 27]]],
+        ['id' => 3, 'method' => 'textDocument/rename', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 0, 'character' => 27], 'newName' => 'store']],
+    ]);
+
+    expect(responseTo($sent, 2)['error'])->toBe(['code' => -32803, 'message' => 'An ability is not renamed with its uses in rule text.'])
+        ->and(responseTo($sent, 3)['error']['code'])->toBe(-32803);
+});
+
+it('renames with change annotations only for an editor that takes them', function () {
+    $uri = Uri::fromPath(fixtureRoot().'/rules.warrant');
+    $requests = [
+        ['method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'warrant', 'version' => 1, 'text' => 'for documents { if is_owner they can view }']]],
+        ['id' => 2, 'method' => 'textDocument/rename', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 0, 'character' => 21], 'newName' => 'is_author']],
+    ];
+
+    [$plain] = serve([...usageHandshake(), ...$requests]);
+    [$annotated] = serve([...usageHandshake(['workspace' => ['workspaceEdit' => ['changeAnnotationSupport' => ['groupsOnLabel' => true]]]]), ...$requests]);
+
+    expect(responseTo($plain, 2)['result'])->toHaveKey('changes')
+        ->and(responseTo($annotated, 2)['result'])->toHaveKey('documentChanges');
+});
+
+it('asks an editor that can be asked to request its code lenses again once the schemas are read', function () {
+    $refreshes = static fn (array $sent): int => count(array_filter($sent, static fn (array $message): bool => ($message['method'] ?? null) === 'workspace/codeLens/refresh'));
+    $uri = Uri::fromPath(fixtureRoot().'/rules.warrant');
+    $open = ['method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'warrant', 'version' => 1, 'text' => '']]];
+
+    [$refreshing] = serve([...usageHandshake(['workspace' => ['codeLens' => ['refreshSupport' => true]]]), $open]);
+    [$notRefreshing] = serve([...usageHandshake(), $open]);
+    [$notAsked] = serve([...handshake(), $open]);
+
+    expect($refreshes($refreshing))->toBe(1)
+        ->and($refreshes($notRefreshing))->toBe(0)
+        ->and($refreshes($notAsked))->toBe(0);
+});

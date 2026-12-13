@@ -94,6 +94,16 @@ The [language server](/editors/language-server/) formats too.
 - **PhpStorm**: Reformat Code formats a `.warrant` file, and the rule text in a
   PHP file along with the PHP, so Actions on Save formats both. Code, then
   Reformat Warrant Rules, formats only the Warrant.
+- **Zed**: Format Document formats a `.warrant` file. To format the rule text in
+  a PHP file whenever Zed formats it:
+
+  ```json
+  "languages": {
+      "PHP": {
+          "code_actions_on_format": { "source.format.warrant": true }
+      }
+  }
+  ```
 
 The server registers formatting for `.warrant` files only, so it is never
 offered as a formatter for PHP itself. In a PHP file it formats only the

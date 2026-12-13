@@ -1,0 +1,35 @@
+id = "warrant"
+name = "Warrant"
+version = "0.6.0"
+schema_version = 1
+authors = ["Patrick Hanna"]
+description = "Language support for the Warrant authorization rule language: highlighting, plus diagnostics, hover, completion, go to definition, outline, quick fixes, formatting, usages and renaming from the Warrant language server, in .warrant files and inside PHP."
+repository = "https://github.com/patrickjames242/laravel-warrant"
+
+[lib]
+kind = "Rust"
+version = "0.7.0"
+
+# The grammar lives in this same repository, under editors/tree-sitter-warrant,
+# so the language definition stays next to the PHP parser that defines the
+# language. Zed always fetches a grammar from git, never from the extension's
+# own files, so `rev` must name a commit that already exists and holds the
+# grammar as this extension's queries expect it. See README.md for re-pinning
+# it and for testing a grammar that is not pushed yet.
+[grammars.warrant]
+repository = "https://github.com/patrickjames242/laravel-warrant"
+rev = "4641afecb1308bb9d63abd7969577f00a13e1e10"
+path = "editors/tree-sitter-warrant"
+
+# The Warrant language server ships with laravel-warrant, so the extension
+# bundles none: it runs the project's own copy with PHP. It starts for PHP files
+# only once a project names it in PHP's `language_servers`, since most PHP
+# projects have no Warrant in them.
+[language_servers.warrant]
+name = "Warrant Language Server"
+languages = ["Warrant", "PHP"]
+opt_in_languages = ["PHP"]
+
+[language_servers.warrant.language_ids]
+Warrant = "warrant"
+PHP = "php"

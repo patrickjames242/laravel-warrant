@@ -1,0 +1,29 @@
+for documents {
+# <- keyword
+#   ^ type
+#             ^ punctuation.bracket
+    can they edit, archive {
+    # <- keyword
+    #   ^ keyword
+    #        ^ function
+    #              ^ function
+        when is_locked {
+        # <- keyword
+        #    ^ function
+            they cannot because 'Locked'
+            # <- keyword
+            #    ^ keyword
+            #           ^ keyword
+            #                   ^ string
+        } otherwise {
+        # ^ keyword
+            if is_owner they can
+        }
+    }
+    @include owner_edits(:team) for view, edit
+    # <- keyword
+    #        ^ function
+    #                    ^ variable.special
+    #                           ^ keyword
+    #                               ^ function
+}

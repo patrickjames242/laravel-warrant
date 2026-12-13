@@ -177,13 +177,32 @@ final class Workspace
     }
 
     /**
+     * The file at $path: as the editor has it when it is open, and as it is on
+     * disk otherwise. Null when it is neither.
+     *
+     * @param string $path Absolute path of the file.
+     */
+    public function documentAt(string $path): ?Document
+    {
+        foreach ($this->documents as $document) {
+            if ($document->path === $path) {
+                return $document;
+            }
+        }
+
+        return $this->fromDisk($path, ruleTextOnly: false);
+    }
+
+    /**
      * Every file of the project whose text holds $text and that may hold rule
      * text: as the editor has it when it is open, and as it is on disk otherwise.
      *
      * @param string $text What the file must hold.
+     * @param bool $ruleTextOnly Whether a file must be one that may hold rule
+     *   text; without it, every `.warrant` and PHP file holding $text is one.
      * @return list<Document>
      */
-    public function projectDocumentsHolding(string $text): array
+    public function projectDocumentsHolding(string $text, bool $ruleTextOnly = true): array
     {
         $open = [];
 
@@ -199,16 +218,16 @@ final class Workspace
         }
 
         foreach ($this->projectFiles as $path) {
-            $document = $open[$path] ?? $this->fromDisk($path);
+            $document = $open[$path] ?? $this->fromDisk($path, $ruleTextOnly);
             unset($open[$path]);
 
-            if ($document !== null && self::holds($document, $text)) {
+            if ($document !== null && self::holds($document, $text, $ruleTextOnly)) {
                 $found[] = $document;
             }
         }
 
         foreach ($open as $document) {
-            if (self::holds($document, $text)) {
+            if (self::holds($document, $text, $ruleTextOnly)) {
                 $found[] = $document;
             }
         }
@@ -216,9 +235,9 @@ final class Workspace
         return $found;
     }
 
-    private static function holds(Document $document, string $text): bool
+    private static function holds(Document $document, string $text, bool $ruleTextOnly): bool
     {
-        return $document->mayHoldRuleText() && str_contains($document->text, $text);
+        return (! $ruleTextOnly || $document->mayHoldRuleText()) && str_contains($document->text, $text);
     }
 
     /**
@@ -259,12 +278,18 @@ final class Workspace
     }
 
     /**
-     * The file at $path as it is on disk, or null when it cannot be read or
-     * cannot hold rule text.
+     * The file at $path as it is on disk, or null when it cannot be read, or
+     * with $ruleTextOnly cannot hold rule text.
+     *
+     * A file that may hold rule text is kept between searches. One that cannot
+     * is only noted as such, so the text of every PHP file of a large project is
+     * not held, and is read afresh whenever it is asked for anyway.
      *
      * @param string $path Absolute path.
+     * @param bool $ruleTextOnly Whether a file that cannot hold rule text is
+     *   passed over.
      */
-    private function fromDisk(string $path): ?Document
+    private function fromDisk(string $path, bool $ruleTextOnly = true): ?Document
     {
         $modified = @filemtime($path);
 
@@ -272,18 +297,21 @@ final class Workspace
             return null;
         }
 
-        if (! array_key_exists($path, $this->read) || $this->read[$path][0] !== $modified) {
-            $text = @file_get_contents($path);
-
-            if ($text === false) {
-                return null;
-            }
-
-            $document = new Document(Uri::fromPath($path), $path, $text, 0);
-            $this->read[$path] = [$modified, $document->mayHoldRuleText() ? $document : null];
+        if (array_key_exists($path, $this->read) && $this->read[$path][0] === $modified && ($this->read[$path][1] !== null || $ruleTextOnly)) {
+            return $this->read[$path][1];
         }
 
-        return $this->read[$path][1];
+        $text = @file_get_contents($path);
+
+        if ($text === false) {
+            return null;
+        }
+
+        $document = new Document(Uri::fromPath($path), $path, $text, 0);
+        $holdsRuleText = $document->mayHoldRuleText();
+        $this->read[$path] = [$modified, $holdsRuleText ? $document : null];
+
+        return $holdsRuleText || ! $ruleTextOnly ? $document : null;
     }
 
     /**
