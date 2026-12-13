@@ -29,4 +29,7 @@ for documents {
     #                    ^ function
     if check(is_open for its parent) they can view
     #                        ^ type
+    if can(view for all of their teams as t) they can view
+    #                      ^ keyword
+    #                            ^ type
 }
