@@ -91,8 +91,8 @@ you mean: `any of shift_days(@column team_id)` or `all of shift_days(@column
 team_id)`. A key that should name one row and quietly names several turns "this
 row grants it" into "some row grants it", which is a serious difference.
 
-A [row relation](/rules/references/#following-a-relation-with-its) reaches several
-rows in the same way, and takes the same `any of` and `all of`.
+A [row relation to many rows](/rules/references/#following-a-relation-with-its)
+reaches several rows in the same way, and must say `any of` or `all of`.
 :::
 
 ## Rows that are not a model's table

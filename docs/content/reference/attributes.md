@@ -186,7 +186,9 @@ with `key`.
 Which of the two attributes you use says how many rows the relation reaches for
 each row of this schema: `#[RowRelationToOne]` for at most one, as a document's
 folder, and `#[RowRelationToMany]` for any number, as a folder's documents. There
-is no attribute that leaves it unsaid.
+is no attribute that leaves it unsaid, because rule text follows the two
+differently: a to-one relation alone, as `its folder`, and a to-many relation
+after `any of` or `all of`, as `any of its documents`.
 
 ```php
 use Illuminate\Contracts\Database\Query\Builder;
@@ -265,9 +267,11 @@ public function editors(RowRelationContext $c): Builder
 }
 ```
 
-A to-many relation may reach any number of rows. `its documents` passes when
-**any** of them passes, and `all of its documents` when there is at least one and every one
-passes. See [following a relation](/rules/references/#following-a-relation-with-its).
+A to-many relation may reach any number of rows, so rule text says which of them
+must pass: `any of its documents` passes when **any** of them passes, and
+`all of its documents` when there is at least one and every one passes.
+`its documents` alone is refused, and so is `any of its folder`. See
+[how many rows](/rules/references/#how-many-rows-any-of-and-all-of).
 
 ## `#[UserRelationToOne]` and `#[UserRelationToMany]`
 
@@ -278,7 +282,9 @@ with `key`.
 
 Which of the two attributes you use says how many rows the relation reaches for
 the user: `#[UserRelationToOne]` for at most one, as the user's home team, and
-`#[UserRelationToMany]` for any number, as the teams the user belongs to.
+`#[UserRelationToMany]` for any number, as the teams the user belongs to. Rule
+text follows a to-one relation alone, as `their team`, and a to-many relation
+after `any of` or `all of`, as `any of their teams`.
 
 ```php
 use Illuminate\Contracts\Database\Query\Builder;
@@ -337,9 +343,9 @@ public function teams(UserRelationContext $c): Builder
 }
 ```
 
-`their teams` passes when **any** of them passes, and `all of their teams` when
-there is at least one and every one passes. See
-[following the user](/rules/references/#following-the-user-with-their).
+`any of their teams` passes when **any** of them passes, and `all of their teams`
+when there is at least one and every one passes. `their teams` alone is refused.
+See [how many rows](/rules/references/#how-many-rows-any-of-and-all-of).
 
 ## `AuthorizesWithWarrant`
 

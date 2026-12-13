@@ -197,14 +197,21 @@ A reference names its target the same way for both:
 
 ```php
 ->for($schema, $key)        // the schema, and the row it selects
-->its('folder')             // the rows a row relation reaches
-->their('team')             // the rows a user relation reaches
+->its('folder')             // the row a row relation to one row reaches
+->their('team')             // the row a user relation to one row reaches
 ->as('pp')                  // names the rows it selects
 ->with(['year' => 2026])    // context handed to the target schema
 ```
 
 `anyOfIts()`, `allOfIts()`, `anyOfTheir()` and `allOfTheir()` say how many of
-the rows must pass, as `any of` and `all of` do.
+the rows must pass, as `any of` and `all of` do. A relation to many rows is
+followed with one of them, and a relation to one row with `its()` or `their()`;
+a rule that mixes them up is refused when it is validated, as its text would be.
+
+```php
+Build::can('edit')->allOfIts('documents')   // all of its documents
+Build::can('view')->anyOfTheir('teams')     // any of their teams
+```
 
 `$schema` is a schema key, a schema, or a model, as a class or an instance. It is
 resolved through the registry where you write it.
