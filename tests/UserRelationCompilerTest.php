@@ -51,7 +51,7 @@ use Warrant\Schema\Types\Classes\RowlessSchema;
 |   urc_settings, no rows                — UrcSettingsSchema
 |   UrcGlobalSchema
 |     their managed_teams: urc_teams.manager_id = the user's id
-|     on_an_active_team: check(is_active for their managed_teams)
+|     on_an_active_team: check(is_active for any of their managed_teams)
 |
 */
 
@@ -296,7 +296,7 @@ it('correlates a user relation to the users query\'s rows in the SQL', function 
 
 it('renames a hop into the users table, so the user\'s columns still name the users query\'s rows', function () {
     bindUrcRules([
-        'urc_settings' => 'if can(view for their teammates) they can manage',
+        'urc_settings' => 'if can(view for any of their teammates) they can manage',
         'urc_users' => 'if is_on_team(3) they can view',
     ]);
 
@@ -388,7 +388,7 @@ it('follows the schema\'s own relation over a global one of the same name', func
 it('follows a user relation from inside another hop, from the same user, into the users table', function () {
     bindUrcRules([
         'urc_settings' => 'if can(view for any of their managed_teams) they can manage',
-        'urc_teams' => 'if can(view for their coworkers) they can view',
+        'urc_teams' => 'if can(view for any of their coworkers) they can view',
         'urc_users' => 'if is_on_team(3) they can view',
     ]);
 
@@ -531,7 +531,7 @@ it('refuses a user relation for a user that is not saved, which has no row to re
 
 it('refuses a user relation that narrows nothing', function () {
     bindUrcRules([
-        'urc_docs' => 'if can(view for their everything) they can view',
+        'urc_docs' => 'if can(view for any of their everything) they can view',
         'urc_teams' => 'they can view',
     ]);
 
@@ -713,7 +713,7 @@ class UrcGlobalSchema extends GlobalSchema
     #[DerivedCondition]
     public function onAnActiveTeam(): string
     {
-        return 'check(is_active for their managed_teams)';
+        return 'check(is_active for any of their managed_teams)';
     }
 
     /** The users on the user's own team, the user included. */
@@ -757,7 +757,7 @@ class UrcGlobalSchema extends GlobalSchema
     #[RuleTemplate]
     public function viaGlobalHome(): string
     {
-        return 'if check(is_active for their home_team) they can';
+        return 'if check(is_active for any of their home_team) they can';
     }
 
     #[RuleTemplate]
@@ -776,13 +776,13 @@ class UrcGlobalSchema extends GlobalSchema
     #[DerivedCondition]
     public function homeIsActive(): string
     {
-        return 'check(is_active for their home_team)';
+        return 'check(is_active for any of their home_team)';
     }
 
     #[RuleTemplate]
     public function notViaGlobalHome(): string
     {
-        return 'if check(is_active for their home_team) they cannot';
+        return 'if check(is_active for any of their home_team) they cannot';
     }
 
     #[RuleTemplate]
@@ -794,6 +794,6 @@ class UrcGlobalSchema extends GlobalSchema
     #[RuleTemplate]
     public function viaGlobalCrew(): string
     {
-        return 'if can(view for their crew) they can';
+        return 'if can(view for any of their crew) they can';
     }
 }

@@ -151,13 +151,15 @@ and no relation is declared, and `schema(@context …)` when the row is named at
 check time.
 
 ```warrant
-if can(view for its documents) they can view       # a folder, when they can view one of its documents
+if can(view for any of its documents) they can view   # a folder, when they can view one of its documents
 if check(is_open for its pay_period) they can submit
 if can(view for folders(@context folder_id)) they can create
 ```
 
-A relation may reach many rows, and then `its` asks whether **any** of them
-passes. On a `check(...)` the related rows go by the relation's name, so a
+A relation to many rows is followed after `any of` or `all of`, which say
+whether one of its rows passing is enough or every one must; a relation to one
+row is followed without either. See [How many rows](#how-many-rows-any-of-and-all-of).
+On a `check(...)` the related rows go by the relation's name, so a
 predicate can write `@column folder.owner_id`, or by an alias when the reference
 has one.
 
@@ -202,7 +204,7 @@ final class TeamsSchema extends GlobalSchema
     #[DerivedCondition]
     public function managesAnActiveTeam(): string
     {
-        return 'check(is_active for their managed_teams)';
+        return 'check(is_active for any of their managed_teams)';
     }
 }
 ```
@@ -212,7 +214,8 @@ On a `check(...)` the related rows go by the relation's name, as they do after
 
 ## How many rows: `any of` and `all of`
 
-A handle that reaches rows may say how many of them must pass:
+A handle that reaches rows may say how many of them must pass, and one that
+follows a relation to many rows must:
 
 ```warrant
 if can(view for any of its documents) they can view     # one is enough
@@ -227,7 +230,26 @@ does:
 if check(is_staffed for all of shift_days(@column team_id)) they can publish
 ```
 
-`any of` is what a handle with no quantifier already means. `all of` is true when
+A schema handle with no quantifier means `any of`. A relation declared with
+[`#[RowRelationToMany]`](/reference/attributes/#rowrelationtoone-and-rowrelationtomany)
+or [`#[UserRelationToMany]`](/reference/attributes/#userrelationtoone-and-userrelationtomany)
+has no such default: `its documents` alone is refused, since whether one document
+or every document must pass is the rule's to say.
+
+```text
+Row relation [documents] may reach many rows; say whether any of them or all of
+them must pass, as 'any of its documents' or 'all of its documents'.
+```
+
+A relation declared to one row has one row for the question to be about, so a
+quantifier before it is refused:
+
+```text
+Row relation [folder] reaches one row, so there is nothing for 'all of' to count;
+write 'its folder'.
+```
+
+`all of` is true when
 the handle reaches at least one row and the other schema passes every one, so a
 folder with no documents is never archived by the rule above. A row on which the
 other schema's rules answer null, as a comparison with a null column does, fails:

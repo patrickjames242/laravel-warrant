@@ -142,6 +142,8 @@ Each needs the values, so an editor, which has none, reports none of them.
 - `Condition [%s] is declared by neither schema [%s] nor any global schema.`
 - `Schema [%s] declares no row relation [%s].`, after `its`, with the relations the schema declares as its hint.
 - `%s [%s] reaches global schema [%s], which has no rows for it to reach.`: a row or user relation whose target is a global schema.
+- `%s [%s] may reach many rows; say whether any of them or all of them must pass, as 'any of %s %s' or 'all of %s %s'.`: a row or user relation declared to many rows, followed with no `any of` or `all of`. The editor shows it as `unquantified-to-many-relation`, over the relation's name.
+- `%s [%s] reaches one row, so there is nothing for '%s' to count; write '%s %s'.`: an `any of` or `all of` before a row or user relation declared to one row. The editor shows it as `quantified-to-one-relation`, over the quantifier.
 - `User relation [%s] is declared by neither schema [%s] nor any global schema.`, after `their`, with the closest user relations the text can see as its hint (or `is declared by no global schema; …`, for `their` in a global schema's answer).
 - `Condition [%s] is declared by no global schema; the text global schema [%s] answers with looks only in the global schemas.`: a name in what a global schema's template or derived condition answered with, which is looked up in the global schemas alone.
 - `Condition [%s] requires at least %d argument(s), but the rule supplied %d.`

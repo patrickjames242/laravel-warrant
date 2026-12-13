@@ -4,10 +4,14 @@ require_once __DIR__.'/Support/TestSupport.php';
 
 use Illuminate\Contracts\Database\Query\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Model;
+use Warrant\Builders\Build;
+use Warrant\Builders\WarrantRuleBuilder;
 use Warrant\DSL\Expanding\DerivedConditionNode;
+use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\Diagnostic;
 use Warrant\DSL\Parsing\DiagnosticCode;
+use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 use Warrant\Facades\Warrant;
 use Warrant\HasWarrantSchema;
 use Warrant\Schema\Abilities\Ability;
@@ -15,6 +19,7 @@ use Warrant\Schema\Conditions\Derived\DerivedCondition;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToMany;
 use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
@@ -159,6 +164,66 @@ it('names the relation when it refuses something inside its check(...) predicate
         );
 });
 
+// -- how many rows a relation reaches -----------------------------------------
+
+it('reports a row relation to many rows followed with no quantifier, over its name', function (string $source) {
+    expect(docDiagnostics($source))->toBe([[DiagnosticCode::UnquantifiedToManyRelation, 'folders']]);
+})->with([
+    'in a can(...)' => 'if can(view for its folders) they can view',
+    'in a check(...)' => 'if check(is_locked for its folders) they cannot view',
+    'under not' => 'if not can(view for its folders) they can view',
+    'with an alias' => 'if check(owner_is(@column f.owner) for its folders as f) they can view',
+    'in a when block' => 'when can(view for its folders) { they can view }',
+]);
+
+it('says how to quantify a row relation to many rows', function () {
+    expect(fn () => validateDocSyntax('if can(view for its folders) they can view'))->toThrow(
+        InvalidArgumentException::class,
+        "Row relation [folders] may reach many rows; say whether any of them or all of them must pass, as 'any of its folders' or 'all of its folders'.",
+    );
+});
+
+it('reports a quantifier before a row relation to one row, over the quantifier', function (string $source, string $quantifier) {
+    expect(docDiagnostics($source))->toBe([[DiagnosticCode::QuantifiedToOneRelation, $quantifier]]);
+})->with([
+    'any of in a can(...)' => ['if can(view for any of its folder) they can view', 'any of'],
+    'all of in a check(...)' => ['if check(is_locked for all of its folder) they cannot view', 'all of'],
+    'spread over lines' => ["if can(view for all\n    of its folder) they can view", "all\n    of"],
+]);
+
+it('says to drop a quantifier before a row relation to one row', function () {
+    expect(fn () => validateDocSyntax('if can(view for any of its folder) they can view'))->toThrow(
+        InvalidArgumentException::class,
+        "Row relation [folder] reaches one row, so there is nothing for 'any of' to count; write 'its folder'.",
+    );
+});
+
+it('accepts either quantifier before a row relation to many rows', function (string $source) {
+    expect(docDiagnostics($source))->toBe([]);
+})->with([
+    'any of' => 'if can(view for any of its folders) they can view',
+    'all of' => 'if check(is_locked for all of its folders) they cannot view',
+]);
+
+it('says nothing of how many rows a relation reaches when the relation is unknown', function () {
+    expect(docDiagnostics('if can(view for all of its nope) they can view'))
+        ->toBe([[DiagnosticCode::UnknownRowRelation, 'nope']]);
+});
+
+it('holds a rule the builder makes to how many rows its relations reach', function () {
+    $validate = static fn (WarrantRuleBuilder $rule) => validateRegistered(
+        new RuleSetNode(nameNode('rv_docs'), [$rule->toRule()], SyntaxLocation::noProducer()),
+    );
+
+    $validate(Build::rule()->ifCan(Build::can('view')->allOfIts('folders'))->theyCan('view'));
+    $validate(Build::rule()->ifCan(Build::can('view')->its('folder'))->theyCan('view'));
+
+    expect(fn () => $validate(Build::rule()->ifCan(Build::can('view')->its('folders'))->theyCan('view')))
+        ->toThrow(InvalidArgumentException::class, 'Row relation [folders] may reach many rows')
+        ->and(fn () => $validate(Build::rule()->ifCan(Build::can('view')->anyOfIts('folder'))->theyCan('view')))
+        ->toThrow(InvalidArgumentException::class, 'Row relation [folder] reaches one row');
+});
+
 // -- expansion ----------------------------------------------------------------
 
 it('expands a check(...) predicate over a relation against the relation\'s target', function () {
@@ -247,6 +312,12 @@ class RvDocSchema extends ModelSchema
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
+    }
+
+    #[RowRelationToMany(RvFolderSchema::class)]
+    public function folders(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('owner'), $c->ownColumn('owner'));
     }
 
     #[RowRelationToOne(RvStraySchema::class)]

@@ -205,11 +205,11 @@ trait TargetsSchema
     private function handleNode(SyntaxSource $source): ?IHandleNode
     {
         if ($this->rowRelation !== null) {
-            return new RowRelationHandleNode(self::nameNode($this->rowRelation, $source), $this->quantifier, self::location($source));
+            return new RowRelationHandleNode(self::nameNode($this->rowRelation, $source), $this->quantifier, self::location($source), $this->quantifier === null ? null : self::location($source));
         }
 
         if ($this->userRelation !== null) {
-            return new UserRelationHandleNode(self::nameNode($this->userRelation, $source), $this->quantifier, self::location($source));
+            return new UserRelationHandleNode(self::nameNode($this->userRelation, $source), $this->quantifier, self::location($source), $this->quantifier === null ? null : self::location($source));
         }
 
         if ($this->schemaKey === null) {

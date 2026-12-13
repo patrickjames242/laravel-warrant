@@ -4,6 +4,10 @@ require_once __DIR__.'/Support/TestSupport.php';
 
 use Illuminate\Contracts\Database\Query\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Model;
+use Warrant\DSL\Parsing\Positions\SyntaxLocation;
+use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
+use Warrant\Builders\WarrantRuleBuilder;
+use Warrant\Builders\Build;
 use Warrant\DSL\Expanding\DerivedConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\Diagnostic;
@@ -16,6 +20,7 @@ use Warrant\Schema\Conditions\Derived\DerivedCondition;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\UserRelationContext;
+use Warrant\Schema\Relations\UserRelationToMany;
 use Warrant\Schema\Relations\UserRelationToOne;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\GlobalSchema;
@@ -79,7 +84,7 @@ it('accepts a can(...) over a user relation, with a quantifier, an alias and a w
     expect(true)->toBeTrue();
 })->with([
     'bare' => 'if can(view for their home_team) they can view',
-    'quantified' => 'if can(view for all of their home_team) they can view',
+    'quantified' => 'if can(view for all of their teams) they can view',
     'aliased' => 'if can(view for their home_team as t) they can view',
     'with a with map' => 'if can(view for their home_team with org = @context org) they can view',
 ]);
@@ -110,7 +115,7 @@ it('lets a check(...) predicate name the related rows by the relation, or by an 
     'by the relation' => 'if check(lead_is(@column home_team.lead_id) for their home_team) they can view',
     'by an alias' => 'if check(lead_is(@column t.lead_id) for their home_team as t) they can view',
     'the rule\'s own row beside it' => 'if check(lead_is(@column uv_docs.owner_id) for their home_team) they can view',
-    'quantified' => 'if check(is_archived for any of their home_team) they cannot view',
+    'quantified' => 'if check(is_archived for any of their teams) they cannot view',
     'with a with map' => 'if check(is_archived for their home_team with org = @context org) they cannot view',
 ]);
 
@@ -254,6 +259,72 @@ it('finds a global\'s user relation from a template that global answers with, an
     );
 });
 
+// -- how many rows a relation reaches -----------------------------------------
+
+it('reports a user relation to many rows followed with no quantifier, over its name', function (string $source) {
+    expect(uvDiagnostics($source))->toBe([[DiagnosticCode::UnquantifiedToManyRelation, 'teams']]);
+})->with([
+    'in a can(...)' => 'if can(view for their teams) they can view',
+    'in a check(...)' => 'if check(is_archived for their teams) they cannot view',
+    'under not' => 'if not can(view for their teams) they can view',
+    'with an alias and a with map' => 'if check(lead_is(@column t.lead_id) for their teams as t with org = @context org) they can view',
+    'in a when block' => 'when can(view for their teams) { they can view }',
+]);
+
+it('says how to quantify a user relation to many rows', function () {
+    expect(fn () => validateUvDocSyntax('if can(view for their teams) they can view'))->toThrow(
+        InvalidArgumentException::class,
+        "User relation [teams] may reach many rows; say whether any of them or all of them must pass, as 'any of their teams' or 'all of their teams'.",
+    );
+});
+
+it('reports a quantifier before a user relation to one row, over the quantifier', function (string $source, string $quantifier) {
+    expect(uvDiagnostics($source))->toBe([[DiagnosticCode::QuantifiedToOneRelation, $quantifier]]);
+})->with([
+    'any of in a can(...)' => ['if can(view for any of their home_team) they can view', 'any of'],
+    'all of in a check(...)' => ['if check(is_archived for all of their home_team) they cannot view', 'all of'],
+    'under not' => ['if not can(view for all of their home_team) they can view', 'all of'],
+]);
+
+it('says to drop a quantifier before a user relation to one row', function () {
+    expect(fn () => validateUvDocSyntax('if can(view for all of their home_team) they can view'))->toThrow(
+        InvalidArgumentException::class,
+        "User relation [home_team] reaches one row, so there is nothing for 'all of' to count; write 'their home_team'.",
+    );
+});
+
+it('accepts either quantifier before a user relation to many rows, and none before one to one row', function (string $source) {
+    expect(uvDiagnostics($source))->toBe([]);
+})->with([
+    'any of' => 'if can(view for any of their teams) they can view',
+    'all of' => 'if check(is_archived for all of their teams) they cannot view',
+    'none' => 'if can(view for their home_team) they can view',
+]);
+
+it('holds the text a global schema answers with to how many rows its relations reach', function () {
+    expect(fn () => expandedFor(
+        WarrantSyntax::parse('@include every_team_only for view')->validateWithoutSchemas()->scopedTo('uv_docs'),
+        new UvDocSchema,
+    ))->toThrow(
+        RuleValidationException::class,
+        "User relation [team] reaches one row, so there is nothing for 'all of' to count; write 'their team'.",
+    );
+});
+
+it('holds a rule the builder makes to how many rows its relations reach', function () {
+    $validate = static fn (WarrantRuleBuilder $rule) => validateRegistered(
+        new RuleSetNode(nameNode('uv_docs'), [$rule->toRule()], SyntaxLocation::noProducer()),
+    );
+
+    $validate(Build::rule()->ifCan(Build::can('view')->anyOfTheir('teams'))->theyCan('view'));
+    $validate(Build::rule()->ifCan(Build::can('view')->their('home_team'))->theyCan('view'));
+
+    expect(fn () => $validate(Build::rule()->ifCan(Build::can('view')->their('teams'))->theyCan('view')))
+        ->toThrow(InvalidArgumentException::class, 'User relation [teams] may reach many rows')
+        ->and(fn () => $validate(Build::rule()->ifCan(Build::can('view')->allOfTheir('home_team'))->theyCan('view')))
+        ->toThrow(InvalidArgumentException::class, 'User relation [home_team] reaches one row');
+});
+
 // -- expansion ----------------------------------------------------------------
 
 it('expands a check(...) predicate over a user relation against the relation\'s target', function () {
@@ -344,6 +415,12 @@ class UvDocSchema extends ModelSchema
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
     }
 
+    #[UserRelationToMany(UvTeamSchema::class)]
+    public function teams(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('lead_id'), $c->userColumn('id'));
+    }
+
     #[UserRelationToOne(UvStraySchema::class)]
     public function stray(UserRelationContext $c): BuilderContract
     {
@@ -406,5 +483,11 @@ class UvGlobalSchema extends GlobalSchema
     public function homeTeamOnly(): string
     {
         return 'if check(is_active for their home_team) they can';
+    }
+
+    #[RuleTemplate]
+    public function everyTeamOnly(): string
+    {
+        return 'if check(is_active for all of their team) they can';
     }
 }

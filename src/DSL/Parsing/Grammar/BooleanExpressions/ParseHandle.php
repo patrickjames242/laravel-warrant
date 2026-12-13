@@ -11,6 +11,7 @@ use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\Grammar\Arguments\ParseArguments;
 use Warrant\DSL\Parsing\Grammar\ReportsMissingSyntax;
 use Warrant\DSL\Parsing\Parsers\Parser;
+use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 
 /**
  * The handle after `for` in `can(...)` and `check(...)`: `its <relation>`,
@@ -40,18 +41,18 @@ final class ParseHandle extends Parser
 
     protected function read(): IHandleNode
     {
-        $quantifier = $this->quantifier();
+        [$quantifier, $quantifierLocation] = $this->quantifier();
 
         if ($this->check(TokenType::ITS)) {
             $this->advance(); // consume 'its'
 
-            return new RowRelationHandleNode($this->nameOrMissing("a relation name after 'its'"), $quantifier, $this->locationEndingHere());
+            return new RowRelationHandleNode($this->nameOrMissing("a relation name after 'its'"), $quantifier, $this->locationEndingHere(), $quantifierLocation);
         }
 
         if ($this->check(TokenType::THEIR)) {
             $this->advance(); // consume 'their'
 
-            return new UserRelationHandleNode($this->nameOrMissing("a relation name after 'their'"), $quantifier, $this->locationEndingHere());
+            return new UserRelationHandleNode($this->nameOrMissing("a relation name after 'their'"), $quantifier, $this->locationEndingHere(), $quantifierLocation);
         }
 
         $schemaKey = $this->nameOrMissing('a schema name');
@@ -60,7 +61,13 @@ final class ParseHandle extends Parser
         return new SchemaHandleNode($schemaKey, $boundKey !== null, $boundKey?->value ?? [], $quantifier, $this->locationEndingHere());
     }
 
-    private function quantifier(): ?Quantifier
+    /**
+     * The `any of` or `all of` the handle starts with, and where it was written,
+     * or two nulls when it starts with neither.
+     *
+     * @return array{0: Quantifier|null, 1: SyntaxLocation|null}
+     */
+    private function quantifier(): array
     {
         $quantifier = match (true) {
             $this->check(TokenType::ANY) => Quantifier::Any,
@@ -68,11 +75,13 @@ final class ParseHandle extends Parser
             default => null,
         };
 
-        if ($quantifier !== null) {
-            $word = $this->advance()->lexeme;
-            $this->expectOrAssume(TokenType::OF, "Expected 'of' after '{$word}'.");
+        if ($quantifier === null) {
+            return [null, null];
         }
 
-        return $quantifier;
+        $word = $this->advance()->lexeme;
+        $this->expectOrAssume(TokenType::OF, "Expected 'of' after '{$word}'.");
+
+        return [$quantifier, $this->locationEndingHere()];
     }
 }

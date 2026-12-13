@@ -19,6 +19,7 @@ use Warrant\DSL\Parsing\ASTNodes\MissingExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\NameNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
+use Warrant\DSL\Parsing\ASTNodes\Quantifier;
 use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
@@ -380,6 +381,8 @@ trait ValidatesExpressions
             return null;
         }
 
+        $this->assertQuantifiedAsItReaches('Row relation', 'its', $handle, $relation->isToMany);
+
         return $this->relationTarget('Row relation', $handle->relation, $relation->targetSchemaClass);
     }
 
@@ -412,7 +415,50 @@ trait ValidatesExpressions
             return null;
         }
 
+        $this->assertQuantifiedAsItReaches('User relation', 'their', $handle, $relation->definition->isToMany);
+
         return $this->relationTarget('User relation', $handle->relation, $relation->definition->targetSchemaClass);
+    }
+
+    /**
+     * A relation that may reach many rows asks about any of them or all of them,
+     * and nothing in rule text may leave which one unsaid. A relation that reaches
+     * one row has nothing for `any of` or `all of` to count.
+     *
+     * @param string $kind What the relation is, for a message: `Row relation` or
+     *   `User relation`.
+     * @param string $word The word the handle follows the relation with: `its` or
+     *   `their`.
+     */
+    private function assertQuantifiedAsItReaches(
+        string $kind,
+        string $word,
+        RowRelationHandleNode|UserRelationHandleNode $handle,
+        bool $isToMany,
+    ): void {
+        $name = $handle->relation->name;
+
+        if ($isToMany && $handle->writtenQuantifier === null) {
+            $this->fail(
+                DiagnosticCode::UnquantifiedToManyRelation,
+                sprintf(
+                    "%s [%s] may reach many rows; say whether any of them or all of them must pass, as 'any of %s %s' or 'all of %s %s'.",
+                    $kind, $name, $word, $name, $word, $name,
+                ),
+                $handle->relation->location,
+            );
+        }
+
+        if (! $isToMany && $handle->writtenQuantifier !== null) {
+            $this->fail(
+                DiagnosticCode::QuantifiedToOneRelation,
+                sprintf(
+                    "%s [%s] reaches one row, so there is nothing for '%s' to count; write '%s %s'.",
+                    $kind, $name, $handle->writtenQuantifier === Quantifier::All ? 'all of' : 'any of', $word, $name,
+                ),
+                $handle->quantifierLocation ?? $handle->location,
+            );
+        }
     }
 
     /**

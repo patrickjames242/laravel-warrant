@@ -901,8 +901,7 @@ function syntaxShape(mixed $value): mixed
         return $value;
     }
 
-    $fields = get_object_vars($value);
-    unset($fields['location']);
+    $fields = array_filter(get_object_vars($value), static fn (mixed $field): bool => ! $field instanceof SyntaxLocation);
 
     return ['node' => $value::class, ...array_map(syntaxShape(...), $fields)];
 }

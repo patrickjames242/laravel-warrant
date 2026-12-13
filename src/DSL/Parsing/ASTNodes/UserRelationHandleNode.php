@@ -17,11 +17,14 @@ final readonly class UserRelationHandleNode implements IHandleNode
      * @param NameNode $relation The relation's name, as rule text writes it.
      * @param Quantifier|null $writtenQuantifier The `any of` or `all of` written
      *   before `their`, or null when none was.
+     * @param SyntaxLocation|null $quantifierLocation Where the quantifier was
+     *   written, or null when none was.
      */
     public function __construct(
         public NameNode $relation,
         public ?Quantifier $writtenQuantifier,
         public SyntaxLocation $location,
+        public ?SyntaxLocation $quantifierLocation,
     ) {
     }
 

@@ -153,7 +153,7 @@ it('compiles any of over a relation to the same exists as a bare its', function 
     $quantified = rqFolderSql();
 
     bindRqRules([
-        'rq_folders' => 'can they view { if can(view for its documents) they can }',
+        'rq_folders' => 'can they view { if can(view for any of its documents) they can }',
         'rq_docs' => 'can they view { if is_owner they can }',
     ]);
 
@@ -246,7 +246,6 @@ it('lets through a folder when any of its documents passes', function (string $h
 
     expect(rqPermittedFolders())->toBe(['f-all-mine', 'f-mixed']);
 })->with([
-    'a bare its' => 'its documents',
     'any of its' => 'any of its documents',
     'any of a schema' => 'any of rq_docs(@column id)',
 ]);

@@ -68,7 +68,9 @@ handle        = ( ( "any" | "all" ) "of" )?
                    A schema name with parentheses is row-bound, its arguments
                    the target's row key; without them it is unbound. A
                    quantifier or an alias needs rows, so it is rejected on an
-                   unbound handle *)
+                   unbound handle. `its` and `their` take a quantifier when
+                   the relation reaches many rows, and never when it reaches
+                   one *)
 with_map      = IDENTIFIER "=" arg ( "," IDENTIFIER "=" arg )* ;
 
 arg           = STRING | INT | FLOAT | BOOL | NULL

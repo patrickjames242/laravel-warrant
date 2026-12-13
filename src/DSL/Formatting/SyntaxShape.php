@@ -4,6 +4,7 @@ namespace Warrant\DSL\Formatting;
 
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
+use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 
 /**
  * A tree with where it was written taken out: what two texts must share to say
@@ -33,7 +34,7 @@ final class SyntaxShape
         $shape = ['node' => $value::class];
 
         foreach (get_object_vars($value) as $property => $propertyValue) {
-            if ($property !== 'location') {
+            if (! $propertyValue instanceof SyntaxLocation) {
                 $shape[$property] = self::shapeOf($propertyValue);
             }
         }

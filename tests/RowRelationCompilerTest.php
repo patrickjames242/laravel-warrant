@@ -143,7 +143,7 @@ it('compiles a to-one relation to an exists correlated by the relation\'s method
 
 it('compiles a to-many relation the same way, asking whether any related row passes', function () {
     bindRhRules([
-        'rc_folders' => 'can they view { if can(view for its documents) they can }',
+        'rc_folders' => 'can they view { if can(view for any of its documents) they can }',
         'rc_docs' => 'can they view { if is_owner they can }',
     ]);
 
@@ -206,7 +206,7 @@ it('negates a relation hop into a not exists', function () {
 
 it('follows a relation from inside another hop, correlating to that hop\'s rows', function () {
     bindRhRules([
-        'rc_folders' => 'can they share { if can(view for its documents) they can }',
+        'rc_folders' => 'can they share { if can(view for any of its documents) they can }',
         'rc_docs' => 'can they view { if is_owner they can } can they edit { if can(share for its folder) they can }',
     ]);
 
@@ -256,7 +256,7 @@ it('lets through the rows whose related row passes, and no other', function () {
 it('lets through a row when any of its many related rows passes', function () {
     seedRhRows();
     bindRhRules([
-        'rc_folders' => 'can they view { if can(view for its documents) they can }',
+        'rc_folders' => 'can they view { if can(view for any of its documents) they can }',
         'rc_docs' => 'can they view { if is_owner they can }',
     ]);
 

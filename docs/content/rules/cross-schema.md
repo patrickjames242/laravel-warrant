@@ -109,7 +109,7 @@ of the row selector:
 
 ```warrant
 for folders {
-    if can(view for its documents) they can view
+    if can(view for any of its documents) they can view
 }
 ```
 

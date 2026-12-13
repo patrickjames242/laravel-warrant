@@ -164,6 +164,12 @@ enum DiagnosticCode: string
     /** An `any of` or `all of` on a reference that selects no rows for it to count. */
     case QuantifierWithoutRow = 'quantifier-without-row';
 
+    /** A relation that may reach many rows, followed without `any of` or `all of`. */
+    case UnquantifiedToManyRelation = 'unquantified-to-many-relation';
+
+    /** An `any of` or `all of` before a relation that reaches one row. */
+    case QuantifiedToOneRelation = 'quantified-to-one-relation';
+
     /** A row selector on a reference to a schema that has no rows. */
     case RowTargetOnRowlessSchema = 'row-target-on-rowless-schema';
 
