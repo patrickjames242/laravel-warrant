@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
 - Highlight schema constants written as `<schema>.<name>` in rule text. The
   language server colours a bare constant with semantic tokens.
@@ -10,6 +10,8 @@
   uses in rule text, and find its usages, from its method or from the key its
   `#[UserRelationToOne]` or `#[UserRelationToMany]` gives it, as it does from
   a `#[RowRelationToOne]` or `#[RowRelationToMany]`.
+- Read a relation's key given second to its attribute when a `use` imports the
+  attribute under another name, alone, among several classes, or in a group.
 
 ## 0.15.0
 

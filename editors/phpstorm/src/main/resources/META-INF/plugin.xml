@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.patrickhanna.warrant</id>
     <name>Warrant for Laravel</name>
-    <version>0.14.0</version>
+    <version>0.16.0</version>
     <vendor email="patrick@platoalpha.com">Patrick Hanna</vendor>
 
     <description><![CDATA[
@@ -25,6 +25,12 @@
 
     <change-notes><![CDATA[
         <ul>
+            <li><b>0.16.0</b> &mdash; Colour <code>their</code> as a keyword, for
+                <code>their &lt;relation&gt;</code>. Rename a user relation with its uses in rule
+                text, from its method or from the <code>key</code> its
+                <code>#[UserRelationToOne]</code> or <code>#[UserRelationToMany]</code> gives it,
+                and find its usages. Read a row relation's key from
+                <code>#[RowRelationToOne]</code> and <code>#[RowRelationToMany]</code>.</li>
             <li><b>0.14.0</b> &mdash; Colour schema constants, bare or written as
                 <code>&lt;schema&gt;.&lt;name&gt;</code>. Go from a constant in rule text to its
                 <code>#[Constant]</code> declaration, and find its uses in rule text from that
