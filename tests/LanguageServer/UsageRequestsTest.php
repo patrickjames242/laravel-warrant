@@ -382,3 +382,45 @@ it('counts the uses of a user relation in a code lens over its method, in a keye
         'app/Schemas/TenancySchema.php' => ['2 uses in rule text'],
     ]);
 });
+
+it('refuses a condition\'s rename to a name that would change what a lookup finds, from a keyed schema and from a global one', function () {
+    $refusal = static function (string $source, string $newName): ?string {
+        [$text, $position] = positionOfBar($source);
+        [$workspace, $document] = openInFixture('open.warrant', $text);
+
+        try {
+            Rename::edits($workspace, $document, $position, $newName, false);
+
+            return null;
+        } catch (RequestFailed $failure) {
+            return $failure->getMessage();
+        }
+    };
+
+    // The schema's own is_staff would hide the global's from every rule the schema has.
+    expect($refusal('for documents { if is_ow|ner they can edit }', 'is_staff'))->toContain("'is_staff'")
+        // A global's in_team would be hidden by the documents' own in its rules.
+        ->and($refusal('for documents { if is_st|aff they can edit }', 'in_team'))->toContain("'in_team'")
+        // A name no schema has is free.
+        ->and($refusal('for documents { if is_st|aff they can edit }', 'is_admin'))->toBeNull();
+});
+
+it('refuses a template\'s rename to a name that would change what a lookup finds, from a keyed schema and from a global one', function () {
+    $refusal = static function (string $source, string $newName): ?string {
+        [$text, $position] = positionOfBar($source);
+        [$workspace, $document] = openInFixture('open.warrant', $text);
+
+        try {
+            Rename::edits($workspace, $document, $position, $newName, false);
+
+            return null;
+        } catch (RequestFailed $failure) {
+            return $failure->getMessage();
+        }
+    };
+
+    expect($refusal('for documents { @include owner_ed|its for edit }', 'tenant_only'))->toContain("'tenant_only'")
+        ->and($refusal('for documents { @include tenant_o|nly for edit }', 'owner_edits'))->toContain("'owner_edits'")
+        // A template may share a condition's name; they are looked up apart.
+        ->and($refusal('for documents { @include tenant_o|nly for edit }', 'is_owner'))->toBeNull();
+});

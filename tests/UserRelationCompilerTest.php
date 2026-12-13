@@ -437,6 +437,61 @@ it('follows a global template\'s relation, not the including schema\'s of the sa
     'included in an otherwise' => 'when no_one { they can edit } otherwise { @include via_global_home for view }',
 ]);
 
+it('reads a global derived condition\'s body among the globals inside a when block', function () {
+    bindUrcRules([
+        'urc_docs' => 'when everyone { if home_is_active they can view }',
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    expect(urcDocIds(1))->toBe([10, 11])
+        ->and(urcDocIds(2))->toBe([10, 11])
+        ->and(urcDocIds(3))->toBe([]);
+});
+
+it('denies through a global template\'s relation inside a when block', function () {
+    bindUrcRules([
+        'urc_docs' => "they can view\nwhen everyone { @include not_via_global_home for view }",
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    /* User 2's own team is archived, but a team the user manages is active. */
+    expect(urcDocIds(1))->toBe([])
+        ->and(urcDocIds(2))->toBe([])
+        ->and(urcDocIds(3))->toBe([10, 11]);
+});
+
+it('reads the names in a global template\'s check(...) predicate against the schema it names, inside a when block', function () {
+    bindUrcRules([
+        'urc_docs' => 'when everyone { @include when_team_one_checks for view }',
+        'urc_teams' => 'they can view',
+    ]);
+
+    expect(urcDocIds(1))->toBe([10, 11])
+        ->and(urcDocIds(3))->toBe([]);
+});
+
+it('follows a global template\'s relation to the schema it reaches, inside a when block, in reachability as in compiling', function () {
+    bindUrcRules([
+        'urc_docs' => 'when everyone { @include via_global_crew for view }',
+        'urc_teams' => 'they can view',
+        'urc_users' => 'they cannot view',
+    ]);
+
+    /* The global crew reaches users, who can never be viewed; the docs crew
+       reaches teams, which always can. */
+    expect(Warrant::guard(urcUser(1))->forSchema(UrcDocSchema::class)->reachabilityOf('view'))->toBe(Reachability::NEVER)
+        ->and(urcDocIds(1))->toBe([]);
+
+    bindUrcRules([
+        'urc_docs' => 'if can(view for their crew) they can view',
+        'urc_teams' => 'they can view',
+        'urc_users' => 'they cannot view',
+    ]);
+
+    expect(Warrant::guard(urcUser(1))->forSchema(UrcDocSchema::class)->reachabilityOf('view'))->not->toBe(Reachability::NEVER)
+        ->and(urcDocIds(1))->toBe([10, 11]);
+});
+
 it('resolves a global template\'s condition among the globals, not the including schema, inside a when block too', function (string $rules) {
     bindUrcRules(['urc_docs' => $rules]);
 
@@ -613,6 +668,13 @@ class UrcDocSchema extends ModelSchema
         return $c->relatedQuery->where($c->relatedColumn('id'), '>', $c->context['min']);
     }
 
+    /** Named like the global's crew, which reaches users. */
+    #[UserRelation(UrcTeamSchema::class)]
+    public function crew(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
+    }
+
     /** Named like the global's condition, and never true. */
     #[RowCondition]
     public function hasATeam(RowConditionContext $c): BuilderContract
@@ -701,5 +763,36 @@ class UrcGlobalSchema extends GlobalSchema
     public function withATeam(): string
     {
         return 'if has_a_team they can';
+    }
+
+    /** Named like the docs schema's crew, which reaches teams. */
+    #[UserRelation(UrcUserSchema::class, key: 'crew')]
+    public function usersOnMyTeam(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));
+    }
+
+    #[DerivedCondition]
+    public function homeIsActive(): string
+    {
+        return 'check(is_active for their home_team)';
+    }
+
+    #[RuleTemplate]
+    public function notViaGlobalHome(): string
+    {
+        return 'if check(is_active for their home_team) they cannot';
+    }
+
+    #[RuleTemplate]
+    public function whenTeamOneChecks(): string
+    {
+        return 'if check(has_a_team for urc_teams(1)) they can';
+    }
+
+    #[RuleTemplate]
+    public function viaGlobalCrew(): string
+    {
+        return 'if can(view for their crew) they can';
     }
 }

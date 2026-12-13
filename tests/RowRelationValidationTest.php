@@ -16,6 +16,7 @@ use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
 
@@ -109,6 +110,25 @@ it('reports a relation whose schema is not registered', function () {
 it('reports a relation to a schema with no rows', function () {
     expect(fn () => validateDocSyntax('if can(manage for its settings) they can view'))
         ->toThrow(InvalidArgumentException::class, 'Row relation [settings] reaches schema [rv_settings], which has no rows for it to reach.');
+});
+
+it('reports a relation to a global schema as reaching no rows, not as unregistered', function () {
+    config()->set('warrant.global', [RvGlobalSchema::class]);
+
+    try {
+        expect(docDiagnostics('if can(view for its the_global) they can view'))
+            ->toBe([[DiagnosticCode::RowTargetOnRowlessSchema, 'the_global']]);
+
+        expect(fn () => validateDocSyntax('if can(view for its the_global) they can view'))
+            ->toThrow(InvalidArgumentException::class, 'Row relation [the_global] reaches global schema ['.RvGlobalSchema::class.'], which has no rows for it to reach.');
+    } finally {
+        config()->set('warrant.global', []);
+    }
+});
+
+it('reports a relation to a global schema that is not listed as one as unregistered', function () {
+    expect(fn () => validateDocSyntax('if can(view for its the_global) they can view'))
+        ->toThrow(InvalidArgumentException::class, 'Row relation [the_global] reaches [RvGlobalSchema], which is not a registered schema.');
 });
 
 it('reports an ability the relation\'s target does not declare', function () {
@@ -240,4 +260,14 @@ class RvDocSchema extends ModelSchema
     {
         return $c->relatedQuery;
     }
+
+    #[RowRelation(RvGlobalSchema::class)]
+    public function theGlobal(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class RvGlobalSchema extends GlobalSchema
+{
 }
