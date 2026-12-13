@@ -417,6 +417,8 @@ trait ValidatesExpressions
 
     /**
      * The schema a relation reaches, which must be a registered schema with rows.
+     * A global schema is listed but never keyed, and has no rows, so a relation
+     * reaching one is told so rather than told the class is not registered.
      *
      * @param string $kind What the relation is, for a message: `Row relation` or
      *   `User relation`.
@@ -428,6 +430,16 @@ trait ValidatesExpressions
         /** @var ISchemaCatalog $catalog Both callers return early without one. */
         $catalog = $this->input->catalog;
         $targetKey = $catalog->keyOf($targetSchemaClass);
+
+        if ($targetKey === null && in_array(ltrim($targetSchemaClass, '\\'), $catalog->globalClasses(), true)) {
+            $this->fail(
+                DiagnosticCode::RowTargetOnRowlessSchema,
+                sprintf('%s [%s] reaches global schema [%s], which has no rows for it to reach.', $kind, $relation->name, $targetSchemaClass),
+                $relation->location,
+            );
+
+            return null;
+        }
 
         if ($targetKey === null) {
             $this->fail(

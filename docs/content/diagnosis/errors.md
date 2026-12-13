@@ -141,6 +141,7 @@ Each needs the values, so an editor, which has none, reports none of them.
 - `Ability [%s] is not declared by the schema.`
 - `Condition [%s] is declared by neither schema [%s] nor any global schema.`
 - `Schema [%s] declares no row relation [%s].`, after `its`, with the relations the schema declares as its hint.
+- `%s [%s] reaches global schema [%s], which has no rows for it to reach.`: a row or user relation whose target is a global schema.
 - `User relation [%s] is declared by neither schema [%s] nor any global schema.`, after `their`, with the closest user relations the text can see as its hint (or `is declared by no global schema; …`, for `their` in a global schema's answer).
 - `Condition [%s] is declared by no global schema; the text global schema [%s] answers with looks only in the global schemas.`: a name in what a global schema's template or derived condition answered with, which is looked up in the global schemas alone.
 - `Condition [%s] requires at least %d argument(s), but the rule supplied %d.`

@@ -143,6 +143,14 @@ it('reports a user relation to a schema with no rows', function () {
         ->toThrow(InvalidArgumentException::class, 'User relation [settings] reaches schema [uv_settings], which has no rows for it to reach.');
 });
 
+it('reports a user relation to a global schema as reaching no rows, not as unregistered', function () {
+    expect(uvDiagnostics('if can(view for their the_global) they can view'))
+        ->toBe([[DiagnosticCode::RowTargetOnRowlessSchema, 'the_global']]);
+
+    expect(fn () => validateUvDocSyntax('if can(view for their the_global) they can view'))
+        ->toThrow(InvalidArgumentException::class, 'User relation [the_global] reaches global schema ['.UvGlobalSchema::class.'], which has no rows for it to reach.');
+});
+
 it('reports an ability the user relation\'s target does not declare', function () {
     expect(fn () => validateUvDocSyntax('if can(fly for their home_team) they can view'))
         ->toThrow(InvalidArgumentException::class, 'Ability [fly] is not declared by schema [uv_teams].');
@@ -293,6 +301,12 @@ class UvDocSchema extends ModelSchema
 
     #[UserRelation(UvSettingsSchema::class)]
     public function settings(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+
+    #[UserRelation(UvGlobalSchema::class)]
+    public function theGlobal(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }
