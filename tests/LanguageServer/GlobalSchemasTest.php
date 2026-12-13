@@ -129,6 +129,35 @@ it('offers what may continue a condition in a derived condition\'s answer, and n
         ->and($labels('is_staff |'))->toBe(['and', 'or']);
 });
 
+it('offers only the globals\' user relations after their in a global\'s text, and marks where each comes from', function () {
+    $path = 'app/Schemas/TenancySchema.php';
+    $text = (string) file_get_contents(fixtureRoot().'/'.$path);
+    [$source, $position] = positionOfBar(str_replace("'is_staff and in_current_tenant'", "'can(view for their |'", $text));
+    [$workspace, $document] = openInFixture($path, $source);
+
+    expect(array_column(Completion::at($workspace, $document, $position), 'label'))->toBe(['tenant_documents']);
+
+    [$text, $position] = positionOfBar('for documents { if can(view for their | }');
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
+
+    expect(array_column(Completion::at($workspace, $document, $position), 'detail', 'label'))->toBe([
+        'own_folders' => 'App\Schemas\FolderSchema',
+        'tenant_documents' => 'App\Schemas\DocumentSchema from global App\Schemas\TenancySchema',
+    ]);
+});
+
+it('offers the reached schema\'s context keys in a user relation\'s with map, and its frame in an @column', function () {
+    $labels = static function (string $source): array {
+        [$text, $position] = positionOfBar($source);
+        [$workspace, $document] = openInFixture('rules.warrant', $text);
+
+        return array_column(Completion::at($workspace, $document, $position), 'label');
+    };
+
+    expect($labels('for documents { if can(view for their tenant_documents with | }'))->toBe(['org'])
+        ->and($labels('for documents { if check(a(@column |) for their own_folders as f) they can view }'))->toBe(['documents', 'f']);
+});
+
 it('suggests a global\'s condition for a misspelt name', function () {
     [$workspace, $document] = openInFixture('rules.warrant', 'for documents { if in_curent_tenant they can view }');
 

@@ -29,4 +29,13 @@ final class FolderSchema extends BaseSchema
     {
         return $c->relatedQuery;
     }
+
+    /**
+     * The documents the user wrote, named like the folder's own.
+     */
+    #[\Warrant\Schema\Relations\UserRelation(DocumentSchema::class, 'docs')]
+    public function writtenDocuments(\Warrant\Schema\Relations\UserRelationContext $c): mixed
+    {
+        return $c->relatedQuery;
+    }
 }

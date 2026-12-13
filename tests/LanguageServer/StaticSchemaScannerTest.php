@@ -147,6 +147,20 @@ it('merges the application\'s reading over the reading from source, keeping loca
         ->and($merged->schema('folders'))->not->toBeNull();
 });
 
+it('reads a user relation whose attribute is imported, under its own name or another, or keyed by name', function () {
+    $path = fixtureRoot().'/app/Schemas/DocumentSchema.php';
+    $edited = str_replace(
+        ['namespace App\\Schemas;', "#[\\Warrant\\Schema\\Relations\\UserRelation(FolderSchema::class, 'own_folders')]"],
+        ["namespace App\\Schemas;\n\nuse Warrant\\Schema\\Relations\\UserRelation as UR;", "#[UR(schema: FolderSchema::class, key: 'my_folders')]"],
+        (string) file_get_contents($path),
+    );
+
+    $index = (new StaticSchemaScanner(fixtureRoot(), ClassFileLocator::forProject(fixtureRoot()), [$path => $edited]))->scan();
+
+    expect(array_keys($index->schema('documents')->userRelations))->toBe(['my_folders'])
+        ->and($index->schema('documents')->userRelations['my_folders']->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema');
+});
+
 it('reads a file open in the editor as the editor has it, in place of what is saved', function () {
     $path = fixtureRoot().'/app/Schemas/DocumentSchema.php';
     $edited = str_replace('function isOwner(', 'function isAuthor(', (string) file_get_contents($path));

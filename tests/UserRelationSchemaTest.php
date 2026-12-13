@@ -32,7 +32,7 @@ require_once __DIR__.'/Support/TestSupport.php';
 |
 | A #[UserRelation] method says how the user a check is for reaches rows of
 | another schema. These tests cover how a schema reads, refuses and invokes one,
-| and how a relation is looked up by name. Rule text cannot name one yet.
+| and how a relation is looked up by name.
 |
 */
 
@@ -69,6 +69,18 @@ it('holds a schema\'s user relations in its vocabulary', function () {
         ->and($vocabulary->userRelation('managed')?->targetSchemaClass)->toBe(UrTeamSchema::class)
         ->and($vocabulary->userRelation('missing'))->toBeNull()
         ->and($vocabulary->rowRelationKeys())->toBe(['home_team']);
+});
+
+it('reads a user relation a parent class or a trait declares, and none a child overrides without the attribute', function () {
+    $keys = static fn (object $schema): array => array_map(static fn ($relation): string => $relation->key, $schema->userRelations());
+
+    expect($keys(new UrChildSchema))->toBe(['team'])
+        ->and($keys(new UrTraitSchema))->toBe(['trait_team'])
+        ->and($keys(new UrOverridingChildSchema))->toBe([]);
+});
+
+it('reads no user relation from a method that is not public, or is static', function () {
+    expect((new UrHiddenRelationsSchema)->userRelations())->toBe([]);
 });
 
 // -- invoking a relation ------------------------------------------------------
@@ -389,6 +401,53 @@ class UrRelationOnMatchKeySchema extends ModelSchema
 
     #[UserRelation(UrTeamSchema::class)]
     public function matchKey(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class UrChildSchema extends UrGlobalSchema
+{
+}
+
+class UrOverridingChildSchema extends UrGlobalSchema
+{
+    public function team(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+trait DeclaresATeamRelation
+{
+    #[UserRelation(UrTeamSchema::class)]
+    public function traitTeam(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class UrTraitSchema extends GlobalSchema
+{
+    use DeclaresATeamRelation;
+}
+
+class UrHiddenRelationsSchema extends GlobalSchema
+{
+    #[UserRelation(UrTeamSchema::class)]
+    protected function hidden(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+
+    #[UserRelation(UrTeamSchema::class)]
+    private function secret(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+
+    #[UserRelation(UrTeamSchema::class)]
+    public static function shared(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }

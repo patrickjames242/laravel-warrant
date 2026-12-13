@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Warrant\AbilityMatchMode;
 use Warrant\Builders\Build;
+use Warrant\DSL\Compiling\CallStack\CrossSchemaCycleException;
 use Warrant\DSL\Parsing\ASTNodes\RuleSetNode;
 use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
@@ -135,6 +136,18 @@ function urcDocIds(int $userId, string $ability = 'view'): array
 {
     return Warrant::guard(urcUser($userId))->forSchema(UrcDocSchema::class)
         ->filterQuery(DB::table('urc_docs'), $ability, AbilityMatchMode::ALL, [])
+        ->orderBy('id')
+        ->pluck('id')
+        ->all();
+}
+
+/**
+ * @return list<int>
+ */
+function urcTeamIds(int $userId, string $ability = 'view'): array
+{
+    return Warrant::guard(urcUser($userId))->forSchema(UrcTeamSchema::class)
+        ->filterQuery(DB::table('urc_teams'), $ability, AbilityMatchMode::ALL, [])
         ->orderBy('id')
         ->pluck('id')
         ->all();
@@ -304,6 +317,107 @@ it('follows a user relation to the target\'s rules when asking whether an abilit
     expect(Warrant::guard(urcUser(1))->forSchema(UrcDocSchema::class)->reachabilityOf('edit'))->toBe(Reachability::NEVER);
 });
 
+it('denies on every row when the user\'s related row passes, and a user with no related row is not denied', function () {
+    bindUrcRules([
+        'urc_docs' => "they can view\nif can(view for their home_team) they cannot view",
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    expect(urcDocsSql(1))->toContain('not exists (select * from "urc_teams" where "urc_teams"."id" = (select "urc_users"."team_id" from "urc_users" where "urc_users"."id" = 1)')
+        ->and(urcDocIds(1))->toBe([])
+        ->and(urcDocIds(2))->toBe([10, 11])
+        ->and(urcDocIds(3))->toBe([10, 11]);
+});
+
+it('answers a check on one row and a check with no row alike, since the hop starts from the user', function () {
+    bindUrcRules([
+        'urc_docs' => 'if can(view for their home_team) they can view',
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    $first = Warrant::guard(urcUser(1))->forSchema(UrcDocSchema::class);
+    $second = Warrant::guard(urcUser(2))->forSchema(UrcDocSchema::class);
+
+    expect($first->can('view', UrcDoc::query()->findOrFail(10)))->toBeTrue()
+        ->and($first->can('view'))->toBeTrue()
+        ->and($second->can('view', UrcDoc::query()->findOrFail(10)))->toBeFalse()
+        ->and($second->can('view'))->toBeFalse();
+});
+
+it('renames a hop into the table already in scope, and still reads the user\'s own row', function () {
+    bindUrcRules(['urc_teams' => "if can(view for their my_team) they can manage\nif is_active they can view"]);
+
+    expect(normalizeWarrantSql(Warrant::guard(urcUser(1))->forSchema(UrcTeamSchema::class)
+        ->filterQuery(DB::table('urc_teams'), 'manage', AbilityMatchMode::ALL, [])->toRawSql()))
+        ->toContain('exists (select * from "urc_teams" as "urc_teams_1" where "urc_teams_1"."id" = (select "urc_users"."team_id" from "urc_users" where "urc_users"."id" = 1) and (not ("urc_teams_1"."archived" = 1)))')
+        ->and(urcTeamIds(1, 'manage'))->toBe([1, 2, 3, 4])
+        ->and(urcTeamIds(2, 'manage'))->toBe([]);
+});
+
+it('hands the reference\'s with map to the relation as its context', function (string $rules, array $ids) {
+    bindUrcRules([
+        'urc_docs' => $rules,
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    expect(urcDocIds(1))->toBe($ids);
+})->with([
+    'above team 3, which leaves only team 4, which is active' => ['if can(view for all of their teams_above with min = 3) they can view', [10, 11]],
+    'above team 2, which takes in the archived team 3' => ['if can(view for all of their teams_above with min = 2) they can view', []],
+    'the target\'s default context, every team' => ['if can(view for all of their teams_above) they can view', []],
+]);
+
+it('names the related rows by the alias in the SQL, and by nothing else', function () {
+    bindUrcRules(['urc_docs' => 'if check(managed_by(@column ht.manager_id) for their home_team as ht) they can view']);
+
+    expect(urcDocsSql(1))->toContain('select * from "urc_teams" as "ht" where "ht"."id" = (select "urc_users"."team_id" from "urc_users" where "urc_users"."id" = 1) and ("ht"."manager_id" = "ht"."manager_id")')
+        ->and(urcDocIds(1))->toBe([10, 11])
+        ->and(urcDocIds(3))->toBe([]);
+});
+
+it('follows the schema\'s own relation over a global one of the same name', function () {
+    bindUrcRules(['urc_docs' => 'if check(is_active for their home_team) they can view']);
+
+    /* The docs home_team is the user's own team, the global one the teams the
+       user manages. User 2 is on archived team 3 and manages active team 4. */
+    expect(urcDocIds(1))->toBe([10, 11])
+        ->and(urcDocIds(2))->toBe([]);
+});
+
+it('follows a user relation from inside another hop, from the same user, into the users table', function () {
+    bindUrcRules([
+        'urc_settings' => 'if can(view for any of their managed_teams) they can manage',
+        'urc_teams' => 'if can(view for their coworkers) they can view',
+        'urc_users' => 'if is_on_team(3) they can view',
+    ]);
+
+    expect(normalizeWarrantSql(Warrant::filterUsers(UrcUser::query(), 'manage', 'urc_settings')->toRawSql()))
+        ->toContain('select * from "urc_users" as "urc_users_1" where "urc_users_1"."team_id" = "urc_users"."team_id"')
+        ->and(urcUserIdsWho('manage', 'urc_settings'))->toBe([2])
+        ->and(Warrant::guard(urcUser(1))->forSchema(UrcSettingsSchema::class)->can('manage'))->toBeFalse()
+        ->and(Warrant::guard(urcUser(2))->forSchema(UrcSettingsSchema::class)->can('manage'))->toBeTrue();
+});
+
+it('grants no user every one of no related rows, under not as well', function () {
+    bindUrcRules([
+        'urc_settings' => 'if not can(manage for all of their managed_teams) they can manage',
+        'urc_teams' => 'if is_active they can manage',
+    ]);
+
+    /* User 1 manages two active teams; user 2 an archived one; user 3 none. */
+    expect(urcUserIdsWho('manage', 'urc_settings'))->toBe([2, 3]);
+});
+
+it('refuses a cycle that runs through user relations, and finds it maybe reachable', function () {
+    bindUrcRules([
+        'urc_docs' => 'if can(view for their home_team) they can view',
+        'urc_teams' => 'if can(view for any of their global_docs) they can view',
+    ]);
+
+    expect(fn () => urcDocIds(1))->toThrow(CrossSchemaCycleException::class, '[urc_docs:view] re-entered')
+        ->and(Warrant::guard(urcUser(1))->forSchema(UrcDocSchema::class)->reachabilityOf('view'))->toBe(Reachability::MAYBE);
+});
+
 // -- text a global schema answers with ------------------------------------------
 
 it('follows a global template\'s relation, not the including schema\'s of the same name, inside a when block too', function (string $rules) {
@@ -334,6 +448,30 @@ it('resolves a global template\'s condition among the globals, not the including
 ]);
 
 // -- what is refused ----------------------------------------------------------
+
+it('refuses a user relation that joins', function () {
+    bindUrcRules([
+        'urc_docs' => 'if can(view for their joined) they can view',
+        'urc_teams' => 'they can view',
+    ]);
+
+    expect(fn () => urcDocIds(1))
+        ->toThrow(InvalidArgumentException::class, 'User relation [joined] on schema [UrcDocSchema] may only add where clauses, but it emitted a [join]');
+});
+
+it('refuses a user relation for a user that is not saved, which has no row to read', function () {
+    bindUrcRules([
+        'urc_docs' => 'if can(view for their home_team) they can view',
+        'urc_teams' => 'if is_active they can view',
+    ]);
+
+    $unsaved = new UrcUser;
+    $unsaved->team_id = 1;
+
+    expect(fn () => Warrant::guard($unsaved)->forSchema(UrcDocSchema::class)
+        ->filterQuery(DB::table('urc_docs'), 'view', AbilityMatchMode::ALL, [])->get())
+        ->toThrow(BadMethodCallException::class, 'has no key: it is not saved.');
+});
 
 it('refuses a user relation that narrows nothing', function () {
     bindUrcRules([
@@ -427,6 +565,17 @@ class UrcTeamSchema extends ModelSchema
         return $c->query->where($c->column('manager_id'), $managerId);
     }
 
+    public function defaultContext(): array
+    {
+        return ['min' => 0];
+    }
+
+    /** Reaches teams' own table, from a team's rules. */
+    #[UserRelation(UrcTeamSchema::class)]
+    public function myTeam(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
+    }
 }
 
 class UrcDocSchema extends ModelSchema
@@ -449,6 +598,19 @@ class UrcDocSchema extends ModelSchema
     public function everything(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
+    }
+
+    #[UserRelation(UrcTeamSchema::class)]
+    public function joined(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->join('urc_users', 'urc_users.team_id', '=', 'urc_teams.id')->where($c->relatedColumn('id'), 1);
+    }
+
+    /** The teams numbered above the `min` the reference's context gives. */
+    #[UserRelation(UrcTeamSchema::class)]
+    public function teamsAbove(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('id'), '>', $c->context['min']);
     }
 
     /** Named like the global's condition, and never true. */
@@ -489,6 +651,19 @@ class UrcGlobalSchema extends GlobalSchema
     public function onAnActiveTeam(): string
     {
         return 'check(is_active for their managed_teams)';
+    }
+
+    /** The users on the user's own team, the user included. */
+    #[UserRelation(UrcUserSchema::class)]
+    public function coworkers(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));
+    }
+
+    #[UserRelation(UrcDocSchema::class)]
+    public function globalDocs(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('id'), '>', 0);
     }
 
     /** Named like the docs schema's relation, which is the user's own team. */

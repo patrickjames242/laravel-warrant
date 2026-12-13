@@ -294,6 +294,8 @@ it('builds their(...) handles to the tree their text parses to', function (strin
     'a check' => ['if check(is_open for all of their teams) they can x', fn () => Build::rule()->ifCheck(Build::check('is_open')->allOfTheir('teams'))],
     'a later its replaces their' => ['if can(view for its folder) they can x', fn () => Build::rule()->ifCan(Build::can('view')->their('team')->its('folder'))],
     'a later their replaces for' => ['if can(view for their team) they can x', fn () => Build::rule()->ifCan(Build::can('view')->forAllOf('xs_target', Ref::context('id'))->their('team'))],
+    'a later for replaces their' => ['if can(view for xs_target) they can x', fn () => Build::rule()->ifCan(Build::can('view')->allOfTheir('team')->for('xs_target'))],
+    'a later their drops an its quantifier' => ['if can(view for their team) they can x', fn () => Build::rule()->ifCan(Build::can('view')->allOfIts('folders')->their('team'))],
 ]);
 
 it('rejects a check with no for() where it is written', function () {

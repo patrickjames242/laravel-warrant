@@ -17,6 +17,7 @@ use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\UserRelation;
 use Warrant\Schema\Relations\UserRelationContext;
+use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
@@ -40,6 +41,7 @@ beforeEach(function () {
         'uv_docs' => UvDocSchema::class,
         'uv_teams' => UvTeamSchema::class,
         'uv_settings' => UvSettingsSchema::class,
+        'uv_hiding' => UvHidingSchema::class,
     ]);
 });
 
@@ -108,7 +110,18 @@ it('lets a check(...) predicate name the related rows by the relation, or by an 
     'by the relation' => 'if check(lead_is(@column home_team.lead_id) for their home_team) they can view',
     'by an alias' => 'if check(lead_is(@column t.lead_id) for their home_team as t) they can view',
     'the rule\'s own row beside it' => 'if check(lead_is(@column uv_docs.owner_id) for their home_team) they can view',
+    'quantified' => 'if check(is_archived for any of their home_team) they cannot view',
+    'with a with map' => 'if check(is_archived for their home_team with org = @context org) they cannot view',
 ]);
+
+it('follows a schema\'s own user relation over a global one of the same name', function () {
+    validateUvDocSyntax('if can(view for their team) they can view', 'uv_hiding');
+
+    expect(fn () => validateUvDocSyntax('if check(is_archived for their team) they can view', 'uv_hiding'))
+        ->toThrow(InvalidArgumentException::class, 'Condition [is_archived] is declared by neither schema [uv_docs] nor any global schema.');
+
+    validateUvDocSyntax('if check(is_archived for their team) they can view', 'uv_teams');
+});
 
 // -- what is refused ----------------------------------------------------------
 
@@ -125,6 +138,19 @@ it('suggests the user relations the text can see', function () {
         ->toThrow(InvalidArgumentException::class, 'home_team');
 });
 
+it('suggests a global schema\'s user relation from a schema that declares none', function () {
+    expect(fn () => validateUvDocSyntax('if can(view for their teem) they can view', 'uv_teams'))
+        ->toThrow(InvalidArgumentException::class, 'User relation [teem] is declared by neither schema [uv_teams] nor any global schema.')
+        ->and(fn () => validateUvDocSyntax('if can(view for their teem) they can view', 'uv_teams'))
+        ->toThrow(InvalidArgumentException::class, 'Did you mean [team]?');
+});
+
+it('reports a missing or reserved relation name after their, over where it belongs', function () {
+    expect(uvDiagnostics('if check(is_archived for their) they can view'))->toBe([[DiagnosticCode::MissingName, ')']])
+        ->and(uvDiagnostics('if can(view for their their) they can view'))->toBe([[DiagnosticCode::ReservedWordAsName, 'their']])
+        ->and(uvDiagnostics('if their they can view'))->toBe([[DiagnosticCode::ReservedWordAsName, 'their']]);
+});
+
 it('does not find a user relation another keyed schema declares', function () {
     expect(uvDiagnostics('if can(view for their home_team) they can view', 'uv_teams'))
         ->toBe([[DiagnosticCode::UnknownUserRelation, 'home_team']]);
@@ -138,7 +164,10 @@ it('reports a user relation whose schema is not registered', function () {
         ->toThrow(InvalidArgumentException::class, 'User relation [stray] reaches [UvStraySchema], which is not a registered schema.');
 });
 
-it('reports a user relation to a schema with no rows', function () {
+it('reports a user relation to a schema with no rows, over its name', function () {
+    expect(uvDiagnostics('if can(manage for their settings) they can view'))
+        ->toBe([[DiagnosticCode::RowTargetOnRowlessSchema, 'settings']]);
+
     expect(fn () => validateUvDocSyntax('if can(manage for their settings) they can view'))
         ->toThrow(InvalidArgumentException::class, 'User relation [settings] reaches schema [uv_settings], which has no rows for it to reach.');
 });
@@ -164,6 +193,11 @@ it('reports a condition the user relation\'s target does not declare inside a ch
 it('reports a @column naming a frame the predicate cannot see', function () {
     expect(uvDiagnostics('if check(lead_is(@column nowhere.lead_id) for their home_team) they can view'))
         ->toBe([[DiagnosticCode::ColumnNotInScope, '@column nowhere.lead_id']]);
+});
+
+it('names the related rows by the alias alone once one is given', function () {
+    expect(uvDiagnostics('if check(lead_is(@column home_team.lead_id) for their home_team as t) they can view'))
+        ->toBe([[DiagnosticCode::ColumnNotInScope, '@column home_team.lead_id']]);
 });
 
 it('refuses a user relation handle inside a check(...) predicate, as it refuses any for', function () {
@@ -196,6 +230,23 @@ it('finds a global\'s user relation from the text that global answers with', fun
 it('does not find a keyed schema\'s user relation from the text a global answers with', function () {
     expect(fn () => expandedFor(
         WarrantSyntax::parse('if on_a_home_team they can view')->validateWithoutSchemas()->scopedTo('uv_docs'),
+        new UvDocSchema,
+    ))->toThrow(
+        RuleValidationException::class,
+        'User relation [home_team] is declared by no global schema; the text global schema ['.UvGlobalSchema::class.'] answers with looks only in the global schemas.',
+    );
+});
+
+it('finds a global\'s user relation from a template that global answers with, and only the globals\'', function () {
+    $expanded = expandedFor(
+        WarrantSyntax::parse('@include active_team_only for view')->validateWithoutSchemas()->scopedTo('uv_docs'),
+        new UvDocSchema,
+    );
+
+    expect($expanded->ruleNodes())->toHaveCount(1);
+
+    expect(fn () => expandedFor(
+        WarrantSyntax::parse('@include home_team_only for view')->validateWithoutSchemas()->scopedTo('uv_docs'),
         new UvDocSchema,
     ))->toThrow(
         RuleValidationException::class,
@@ -312,6 +363,19 @@ class UvDocSchema extends ModelSchema
     }
 }
 
+/** Declares a `team` of its own, reaching documents, beside the global `team` reaching teams. */
+class UvHidingSchema extends RowlessSchema
+{
+    #[Ability]
+    public const VIEW = 'view';
+
+    #[UserRelation(UvDocSchema::class)]
+    public function team(UserRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));
+    }
+}
+
 class UvGlobalSchema extends GlobalSchema
 {
     #[UserRelation(UvTeamSchema::class)]
@@ -330,5 +394,17 @@ class UvGlobalSchema extends GlobalSchema
     public function onAHomeTeam(): string
     {
         return 'check(is_active for their home_team)';
+    }
+
+    #[RuleTemplate]
+    public function activeTeamOnly(): string
+    {
+        return 'if check(is_active for their team) they can';
+    }
+
+    #[RuleTemplate]
+    public function homeTeamOnly(): string
+    {
+        return 'if check(is_active for their home_team) they can';
     }
 }

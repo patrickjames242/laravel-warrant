@@ -273,6 +273,14 @@ it('round-trips user relation handles, with the quantifier, alias and with map a
         ->toBe("if can(view for all of their teams as t with org = @context org)\n    or check(is_open for their team)\nthey can update");
 });
 
+it('round-trips any of their, and its and their in one rule', function () {
+    $text = 'if check(is_open for any of their teams) and not can(edit for its folder) they can update';
+    $rule = WarrantSyntax::parse($text)->validateWithoutSchemas()->rule();
+
+    expect(writeSyntax($rule))
+        ->toBe("if check(is_open for any of their teams) and not can(edit for its folder)\nthey can update");
+});
+
 it('round-trips quantified handles, on a relation and on a schema', function () {
     $text = 'if can(view for all of its documents as d) or check(is_open for any of docs(@context id)) they can update';
     $rule = WarrantSyntax::parse($text)->validateWithoutSchemas()->rule();

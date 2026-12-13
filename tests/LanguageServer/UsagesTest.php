@@ -215,7 +215,21 @@ it('finds every use of a user relation, from the schema that declares it and fro
         ->and($own['taken'])->toBe(['in_folder', 'in_team', 'is_owner', 'owner_or_team', 'tenant_documents'])
         ->and($tenant['kind'])->toBe('user relation')
         ->and(usageStarts($tenant['usages']))->toBe(['open.warrant:0:80', 'open.warrant:1:42'])
-        ->and($tenant['taken'])->toBe(['in_current_tenant', 'is_staff', 'is_tenant_staff', 'own_folders']);
+        ->and($tenant['taken'])->toBe(['docs', 'in_current_tenant', 'is_staff', 'is_tenant_staff', 'own_folders']);
+});
+
+it('tells a row relation and a user relation of the same name apart', function () {
+    [$workspace] = openInFixture('open.warrant', "for folders { if can(view for its docs) or check(is_owner for any of their docs) they can share }");
+
+    $row = Usages::of($workspace, fixtureRoot().'/app/Schemas/FolderSchema.php', 'documents');
+    $user = Usages::of($workspace, fixtureRoot().'/app/Schemas/FolderSchema.php', 'writtenDocuments');
+
+    expect($row['kind'])->toBe('row relation')
+        ->and(usageStarts($row['usages']))->toBe(['open.warrant:0:34'])
+        ->and($user['kind'])->toBe('user relation')
+        ->and(usageStarts($user['usages']))->toBe(['open.warrant:0:75'])
+        ->and($row['taken'])->not->toContain('docs')
+        ->and($user['taken'])->not->toContain('docs');
 });
 
 it('finds a row relation written after its across a line break and a comment', function () {

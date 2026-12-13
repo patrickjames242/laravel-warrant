@@ -4,6 +4,7 @@ require_once __DIR__.'/Support.php';
 require_once __DIR__.'/UsagesTest.php';
 
 use Warrant\LanguageServer\Documents\Document;
+use Warrant\LanguageServer\Documents\Uri;
 use Warrant\LanguageServer\Features\CodeLenses;
 use Warrant\LanguageServer\Features\DocumentHighlights;
 use Warrant\LanguageServer\Features\References;
@@ -360,4 +361,24 @@ it('refuses a user relation\'s rename to a name that would change what a lookup 
     [$workspace, $document] = openInFixture('open.warrant', $text);
 
     expect(failureOf(static fn () => Rename::edits($workspace, $document, $position, 'own_folders', false)))->toContain("'own_folders'");
+});
+
+it('counts the uses of a user relation in a code lens over its method, in a keyed schema and in a global one', function () {
+    [$workspace] = openInFixture('open.warrant', "for documents { if can(view for their own_folders) they can view }\nfor billing { if check(is_owner for their tenant_documents) or can(view for any of their tenant_documents) they can view }");
+    $titles = [];
+
+    foreach (['app/Schemas/DocumentSchema.php' => 92, 'app/Schemas/TenancySchema.php' => 46] as $path => $line) {
+        $file = fixtureRoot().'/'.$path;
+        $document = new Document(Uri::fromPath($file), $file, (string) file_get_contents($file), 1);
+        $workspace->open($document);
+        $titles[$path] = array_values(array_map(
+            static fn (array $lens): string => $lens['command']['title'],
+            array_filter(CodeLenses::of($workspace, $document), static fn (array $lens): bool => $lens['range']['start']['line'] === $line),
+        ));
+    }
+
+    expect($titles)->toBe([
+        'app/Schemas/DocumentSchema.php' => ['1 use in rule text'],
+        'app/Schemas/TenancySchema.php' => ['2 uses in rule text'],
+    ]);
 });
