@@ -163,7 +163,8 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -b",
     "watch": "tsc -b -w",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "tsc -b && node --test test/*.test.mjs"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode'
+import { keyedMethod, REACH } from './attributeKeys.js'
 
 /**
  * Where PHP declares a condition, template, ability or schema, read from the
@@ -42,12 +43,6 @@ const STRING = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g
 /** A constant's declaration up to its name, with the type PHP 8.3 lets it have. */
 const CONST_BEFORE_NAME = /\bconst\s+(?:[\w\\?|]+\s+)?$/
 const CONST_BEFORE_VALUE = /\bconst\s+(?:[\w\\?|]+\s+)?([A-Za-z_]\w*)\s*=\s*$/
-
-/** The method the attribute ending before this text belongs to. */
-const METHOD_AFTER_ATTRIBUTE = /^[^;{}]*?\bfunction\s+&?\s*([A-Za-z_]\w*)\s*\(/
-
-/** How far around a string an attribute and the method it belongs to are looked for. */
-const REACH = 600
 
 /** The member named at `position`, or undefined when the cursor is on none. */
 export function memberAt(document: vscode.TextDocument, position: vscode.Position): PhpMember | undefined {
@@ -188,11 +183,8 @@ export function positionIn(text: string, offset: number): vscode.Position {
 
 /**
  * What the string whose contents are `contents` is: a condition's, template's,
- * row relation's or user relation's key, or an ability constant's value.
- *
- * A key is an attribute's first argument, or its `key:`. A `#[RowRelation]` or
- * `#[UserRelation]` names its schema first, so its key by position is the second
- * argument, after the `::class`.
+ * row relation's or user relation's key, as {@link keyedMethod} reads one, or
+ * an ability constant's value.
  */
 function stringMember(document: vscode.TextDocument, contents: vscode.Range): PhpMember | undefined {
   const text = document.getText()
@@ -206,22 +198,9 @@ function stringMember(document: vscode.TextDocument, contents: vscode.Range): Ph
     return { kind: 'value', member: constant[1], range: contents, text: value }
   }
 
-  const attribute = before.slice(before.lastIndexOf('#['))
-  const isKey = before.includes('#[') && !/[;{}\]]/.test(attribute.slice(2)) &&
-    (/^#\[\s*\\?[\w\\]+\s*\(\s*$/.test(attribute) || /[(,]\s*key\s*:\s*$/.test(attribute) ||
-      new RegExp(`^#\\[\\s*\\\\?(?:[\\w\\\\]*\\\\)?(?:${relationAttributeNames(text)})\\s*\\(\\s*\\\\?[\\w\\\\]+::class\\s*,\\s*$`).test(attribute))
-  const method = isKey ? METHOD_AFTER_ATTRIBUTE.exec(text.slice(end, end + REACH)) : null
+  const member = keyedMethod(text, start, end)
 
-  return method === null ? undefined : { kind: 'key', member: method[1], range: contents, text: value }
-}
-
-/**
- * The names `text` may write a `#[RowRelation]` or `#[UserRelation]` by, as a
- * pattern's alternatives: their own, and any alias a `use` gives either.
- */
-function relationAttributeNames(text: string): string {
-  const aliases = [...text.matchAll(/\buse\s+\\?Warrant\\Schema\\Relations\\(?:Row|User)Relation\s+as\s+(\w+)\s*;/gi)].map((match) => match[1])
-  return ['RowRelation', 'UserRelation', ...aliases].join('|')
+  return member === undefined ? undefined : { kind: 'key', member, range: contents, text: value }
 }
 
 /** Whether attributes are written between the member at `offset` and the statement before it. */

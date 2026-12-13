@@ -2,6 +2,7 @@
 .gitignore
 vsc-extension-quickstart.md
 src/**
+test/**
 out/**/*.d.ts
 **/*.map
 **/*.tsbuildinfo

@@ -183,6 +183,25 @@ it('reads a relation\'s key given second to its attribute imported under another
         ->and(describeSite(PhpDeclarationSites::of($aliased, 'user relation', 'others', 'other_tags'), $aliased))->toBe('Key others other_tags');
 });
 
+it('reads a relation\'s key given second to its attribute under an alias any kind of use gives it', function (string $uses) {
+    $text = "<?php\nnamespace App\\Schemas;\n\n{$uses}\n\nclass S {\n    #[UR(T::class, 'my_tags')]\n    public function tags() {}\n\n    #[RR(T::class, 'parent_tag')]\n    public function parent() {}\n}";
+
+    expect(describeSite(PhpDeclarationSites::of($text, 'user relation', 'tags', 'my_tags'), $text))->toBe('Key tags my_tags')
+        ->and(describeSite(PhpDeclarationSites::of($text, 'row relation', 'parent', 'parent_tag'), $text))->toBe('Key parent parent_tag');
+})->with([
+    'several classes in one use' => ['use Warrant\\Schema\\Relations\\UserRelation as UR, Warrant\\Schema\\Relations\\RowRelation as RR;'],
+    'a group in braces' => ['use Warrant\\Schema\\Relations\\{UserRelation as UR, UserRelationContext, RowRelation as RR};'],
+    'a group from further up' => ['use Warrant\\Schema\\{Relations\\UserRelation as UR, Relations\\RowRelation as RR};'],
+    'other letter case' => ["use warrant\\schema\\relations\\userrelation as UR;\nuse WARRANT\\SCHEMA\\RELATIONS\\ROWRELATION as RR;"],
+]);
+
+it('reads no key given second to an attribute that is not a relation, under an alias of another class', function () {
+    $text = "<?php\nuse App\\Attributes\\Tagged as UR;\nuse Warrant\\Schema\\Relations\\UserRelationContext as RR;\n\nclass S {\n    #[UR(T::class, 'my_tags')]\n    public function tags() {}\n\n    #[RR(T::class, 'parent_tag')]\n    public function parent() {}\n}";
+
+    expect(describeSite(PhpDeclarationSites::of($text, 'user relation', 'tags', 'my_tags'), $text))->not->toStartWith('Key')
+        ->and(describeSite(PhpDeclarationSites::of($text, 'row relation', 'parent', 'parent_tag'), $text))->not->toStartWith('Key');
+});
+
 it('counts offsets in bytes, past text that is not ASCII', function () {
     $text = "<?php\n// café ☕\nclass Résumé {}";
     $site = PhpDeclarationSites::at($text, strpos($text, 'Résumé') + 1);
