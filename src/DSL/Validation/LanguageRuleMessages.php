@@ -14,9 +14,10 @@ use Warrant\DSL\Resolution\KeyedSchemaId;
  * `*` beside another; a condition or an `@include`'s template that no schema
  * the name is looked up in declares, or a condition or template given too few
  * arguments or too many; a constant no schema the name is looked up in
- * declares, or one that cannot stand where it is written. The validator reports these against rule text, and the
- * expander rejects the same in any rule set that reaches it, so both say them
- * here, in one way.
+ * declares, or one that cannot stand where it is written; a user relation no
+ * schema the name is looked up in declares. The validator reports these against
+ * rule text, and the expander rejects the same in any rule set that reaches it,
+ * so both say them here, in one way.
  */
 final class LanguageRuleMessages
 {
@@ -36,6 +37,15 @@ final class LanguageRuleMessages
     public static function unknownCondition(ISchemaId $writtenIn, string $conditionKey): string
     {
         return sprintf('Condition [%s] %s', $conditionKey, self::declaredByNone($writtenIn));
+    }
+
+    /**
+     * @param ISchemaId $writtenIn The schema the `their` was written in.
+     * @param string $relationKey The user relation it names.
+     */
+    public static function unknownUserRelation(ISchemaId $writtenIn, string $relationKey): string
+    {
+        return sprintf('User relation [%s] %s', $relationKey, self::declaredByNone($writtenIn));
     }
 
     /**

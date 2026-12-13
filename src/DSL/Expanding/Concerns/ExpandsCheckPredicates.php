@@ -6,6 +6,7 @@ use Warrant\DSL\Expanding\Expander;
 use Warrant\DSL\Expanding\ExpansionTrail;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaConditionNode;
 use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Resolution\KeyedSchemaId;
 
 /**
@@ -57,16 +58,27 @@ trait ExpandsCheckPredicates
 
     /**
      * The key of the schema a `check(...)` names: the one written after `for`, or
-     * the target of the row relation `its` follows. Null for a relation nothing
-     * declares.
+     * the target of the relation `its` or `their` follows. Null for a relation
+     * nothing declares.
+     *
+     * A `their` handle's relation is looked up from the schema the check's text
+     * was written in, as a condition's name is.
      *
      * @param string $schemaKey The schema the rule is for, whose row relation an
      *   `its` handle follows.
      */
     private function checkTargetKey(CrossSchemaConditionNode $node, string $schemaKey): ?string
     {
-        return $node->handle instanceof RowRelationHandleNode
-            ? $this->catalog->constructs()->rowRelation($node->handle->relation->name, $schemaKey)?->targetKey
-            : $node->handle->schemaKey->name;
+        $handle = $node->handle;
+        $lookup = $this->catalog->constructs();
+
+        return match (true) {
+            $handle instanceof RowRelationHandleNode => $lookup->rowRelation($handle->relation->name, $schemaKey)?->targetKey,
+            $handle instanceof UserRelationHandleNode => $lookup->userRelation(
+                $handle->relation->name,
+                $lookup->writtenIn($handle->location->source->producer(), $schemaKey),
+            )?->targetKey,
+            default => $handle->schemaKey->name,
+        };
     }
 }

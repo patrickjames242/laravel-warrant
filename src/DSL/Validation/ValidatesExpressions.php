@@ -4,6 +4,7 @@ namespace Warrant\DSL\Validation;
 
 use InvalidArgumentException;
 use Warrant\DSL\Compiling\AliasScope;
+use Warrant\DSL\ISchemaCatalog;
 use Warrant\DSL\Parsing\ASTNodes\AndNode;
 use Warrant\DSL\Parsing\ASTNodes\BindingNode;
 use Warrant\DSL\Parsing\ASTNodes\ColumnRef;
@@ -20,6 +21,7 @@ use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
 use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Parsing\DiagnosticCode;
 use Warrant\DSL\Resolution\ISchemaId;
@@ -208,7 +210,7 @@ trait ValidatesExpressions
             return;
         }
 
-        $reached = $this->handleTarget('can', $node->handle, $vocabulary);
+        $reached = $this->handleTarget('can', $node->handle, $vocabulary, $writtenIn);
 
         if ($reached === null) {
             return;
@@ -262,7 +264,7 @@ trait ValidatesExpressions
            schema the check names. */
         $this->assertConstantsResolve([...$node->handle->rowSelector(), ...self::withValues($node->contextMap)], $writtenIn);
 
-        $reached = $this->handleTarget('check', $node->handle, $vocabulary);
+        $reached = $this->handleTarget('check', $node->handle, $vocabulary, $writtenIn);
 
         if ($reached === null) {
             return;
@@ -311,12 +313,18 @@ trait ValidatesExpressions
      *
      * @param Vocabulary|null $own The schema the rule is for, whose row relations
      *   an `its` handle names.
+     * @param ISchemaId|null $writtenIn The schema the text was written in, which a
+     *   `their` handle's relation is looked up from.
      * @return array{0: string, 1: ?Vocabulary}|null
      */
-    private function handleTarget(string $builtin, IHandleNode $handle, ?Vocabulary $own): ?array
+    private function handleTarget(string $builtin, IHandleNode $handle, ?Vocabulary $own, ?ISchemaId $writtenIn): ?array
     {
         if ($handle instanceof RowRelationHandleNode) {
-            return $this->relationTarget($handle, $own);
+            return $this->rowRelationTarget($handle, $own);
+        }
+
+        if ($handle instanceof UserRelationHandleNode) {
+            return $this->userRelationTarget($handle, $writtenIn);
         }
 
         $schemaKey = $handle->schemaKey->name;
@@ -343,12 +351,12 @@ trait ValidatesExpressions
 
     /**
      * The schema an `its <relation>` handle reaches: the relation must be declared
-     * by the schema the rule is for, and its `schema:` must be a registered schema
-     * with rows. With no catalog there is no schema to look the relation up on.
+     * by the schema the rule is for. With no catalog there is no schema to look
+     * the relation up on.
      *
      * @return array{0: string, 1: Vocabulary}|null
      */
-    private function relationTarget(RowRelationHandleNode $handle, ?Vocabulary $own): ?array
+    private function rowRelationTarget(RowRelationHandleNode $handle, ?Vocabulary $own): ?array
     {
         $name = $handle->relation->name;
         $catalog = $this->input->catalog;
@@ -363,7 +371,7 @@ trait ValidatesExpressions
             $ownKey = $catalog->keyOf($own->schemaClass) ?? $own->schemaClass;
 
             $this->fail(
-                DiagnosticCode::UnknownRelation,
+                DiagnosticCode::UnknownRowRelation,
                 sprintf('Schema [%s] declares no row relation [%s].', $ownKey, $name),
                 $handle->relation->location,
                 LanguageRuleMessages::rowRelationsOf($name, $ownKey, $own->schemaClass, $own->rowRelationKeys()),
@@ -372,17 +380,60 @@ trait ValidatesExpressions
             return null;
         }
 
-        $targetKey = $catalog->keyOf($relation->targetSchemaClass);
+        return $this->relationTarget('Row relation', $handle->relation, $relation->targetSchemaClass);
+    }
+
+    /**
+     * The schema a `their <relation>` handle reaches: the relation must be one the
+     * text can see, declared by the schema it was written in or by a global
+     * schema, as a condition is. With no schema known there is nothing to look the
+     * relation up from.
+     *
+     * @return array{0: string, 1: Vocabulary}|null
+     */
+    private function userRelationTarget(UserRelationHandleNode $handle, ?ISchemaId $writtenIn): ?array
+    {
+        $name = $handle->relation->name;
+
+        if ($name === INode::MISSING_NAME || $this->input->catalog === null || $writtenIn === null) {
+            return null;
+        }
+
+        $relation = $this->constructs()->userRelation($name, $writtenIn);
+
+        if ($relation === null) {
+            $this->fail(
+                DiagnosticCode::UnknownUserRelation,
+                LanguageRuleMessages::unknownUserRelation($writtenIn, $name),
+                $handle->relation->location,
+                LanguageRuleMessages::didYouMean($name, $this->constructs()->userRelationKeysFrom($writtenIn)),
+            );
+
+            return null;
+        }
+
+        return $this->relationTarget('User relation', $handle->relation, $relation->definition->targetSchemaClass);
+    }
+
+    /**
+     * The schema a relation reaches, which must be a registered schema with rows.
+     *
+     * @param string $kind What the relation is, for a message: `Row relation` or
+     *   `User relation`.
+     * @param class-string $targetSchemaClass
+     * @return array{0: string, 1: Vocabulary}|null
+     */
+    private function relationTarget(string $kind, NameNode $relation, string $targetSchemaClass): ?array
+    {
+        /** @var ISchemaCatalog $catalog Both callers return early without one. */
+        $catalog = $this->input->catalog;
+        $targetKey = $catalog->keyOf($targetSchemaClass);
 
         if ($targetKey === null) {
             $this->fail(
                 DiagnosticCode::RelationTargetUnregistered,
-                sprintf(
-                    'Row relation [%s] reaches [%s], which is not a registered schema.',
-                    $name,
-                    $relation->targetSchemaClass,
-                ),
-                $handle->relation->location,
+                sprintf('%s [%s] reaches [%s], which is not a registered schema.', $kind, $relation->name, $targetSchemaClass),
+                $relation->location,
             );
 
             return null;
@@ -393,12 +444,8 @@ trait ValidatesExpressions
         if (! $target->hasRows()) {
             $this->fail(
                 DiagnosticCode::RowTargetOnRowlessSchema,
-                sprintf(
-                    'Row relation [%s] reaches schema [%s], which has no rows for it to reach.',
-                    $name,
-                    $targetKey,
-                ),
-                $handle->relation->location,
+                sprintf('%s [%s] reaches schema [%s], which has no rows for it to reach.', $kind, $relation->name, $targetKey),
+                $relation->location,
             );
 
             return null;
@@ -409,22 +456,27 @@ trait ValidatesExpressions
 
     /**
      * The name a `check(...)` predicate knows the handle's rows by: the relation's
-     * name for an `its` handle, and otherwise the schema key the handle names.
+     * name for an `its` or a `their` handle, and otherwise the schema key the
+     * handle names.
      */
     private static function frameNameOf(IHandleNode $handle, string $schemaKey): string
     {
-        return $handle instanceof RowRelationHandleNode ? $handle->relation->name : $schemaKey;
+        return $handle instanceof RowRelationHandleNode || $handle instanceof UserRelationHandleNode
+            ? $handle->relation->name
+            : $schemaKey;
     }
 
     /**
      * What a handle reaches, for a message: `schema [folders]`, or the schema a
-     * row relation reaches.
+     * row or user relation reaches.
      */
     private static function describeTarget(IHandleNode $handle): string
     {
-        return $handle instanceof RowRelationHandleNode
-            ? sprintf('the schema row relation [%s] reaches', $handle->relation->name)
-            : sprintf('schema [%s]', $handle->schemaKey->name);
+        return match (true) {
+            $handle instanceof RowRelationHandleNode => sprintf('the schema row relation [%s] reaches', $handle->relation->name),
+            $handle instanceof UserRelationHandleNode => sprintf('the schema user relation [%s] reaches', $handle->relation->name),
+            default => sprintf('schema [%s]', $handle->schemaKey->name),
+        };
     }
 
     /**

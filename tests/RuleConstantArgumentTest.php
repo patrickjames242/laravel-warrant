@@ -872,14 +872,14 @@ describe('constants across schemas, globals, templates and blocks', function () 
         $text = 'if check(has_value(shared) for its nowhere) they can view';
 
         expect(treeToString(lookupExpanded($text)->ruleNodes()[0]->conditions))->toBe("check(has_value('docs') for its nowhere)")
-            ->and(lookupCodes($text))->toBe([DiagnosticCode::UnknownRelation->value]);
+            ->and(lookupCodes($text))->toBe([DiagnosticCode::UnknownRowRelation->value]);
     });
 
     it('keeps the bare ability of a can() whose target cannot be found, through a relation or a schema key', function () {
         expect(treeToString(lookupExpanded('if can(one for its nowhere) they can view')->ruleNodes()[0]->conditions))->toBe('can(one for its nowhere)')
             ->and(treeToString(lookupExpanded('if can(one for unregistered) they can view')->ruleNodes()[0]->conditions))->toBe('can(one for unregistered)')
             ->and(lookupCodes('if can(one for unregistered) they can view'))->toBe([DiagnosticCode::UnknownSchema->value])
-            ->and(lookupCodes('if can(one for its nowhere) they can view'))->toBe([DiagnosticCode::UnknownRelation->value]);
+            ->and(lookupCodes('if can(one for its nowhere) they can view'))->toBe([DiagnosticCode::UnknownRowRelation->value]);
     });
 
     it('reports no constant in rules whose for header names no schema, only the header', function () {

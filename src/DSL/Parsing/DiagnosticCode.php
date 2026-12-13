@@ -141,9 +141,12 @@ enum DiagnosticCode: string
     case InvalidConstantValue = 'invalid-constant-value';
 
     /** A row relation the schema the rule is for does not declare, named after `its`. */
-    case UnknownRelation = 'unknown-relation';
+    case UnknownRowRelation = 'unknown-row-relation';
 
-    /** A row relation whose `schema:` is not a registered schema. */
+    /** A user relation no schema the name is looked up in declares, named after `their`. */
+    case UnknownUserRelation = 'unknown-user-relation';
+
+    /** A row or user relation whose target is not a registered schema. */
     case RelationTargetUnregistered = 'relation-target-unregistered';
 
     /** Fewer arguments than a condition, a rule template, or a schema's row key, needs. */

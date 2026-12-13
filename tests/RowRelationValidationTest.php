@@ -92,7 +92,7 @@ it('lets a check(...) predicate name the related rows by the relation, or by an 
 
 it('reports a relation the schema does not declare, over its name', function () {
     expect(docDiagnostics('if can(view for its nope) they can view'))
-        ->toBe([[DiagnosticCode::UnknownRelation, 'nope']]);
+        ->toBe([[DiagnosticCode::UnknownRowRelation, 'nope']]);
 
     expect(fn () => validateDocSyntax('if can(view for its nope) they can view'))
         ->toThrow(InvalidArgumentException::class, 'Schema [rv_docs] declares no row relation [nope].');

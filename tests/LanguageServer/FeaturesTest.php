@@ -202,7 +202,7 @@ it('reports a relation the schema does not declare, and offers the closest one',
     [$workspace, $document] = openInFixture('rules.warrant', 'for documents { if can(view for its foldr) they can view }');
     $diagnostics = Diagnostics::of($workspace, $document);
 
-    expect(array_column($diagnostics, 'code'))->toBe(['unknown-relation'])
+    expect(array_column($diagnostics, 'code'))->toBe(['unknown-row-relation'])
         ->and(array_column(CodeActions::for($workspace, $document, ['diagnostics' => $diagnostics]), 'title'))
         ->toBe(["Change to 'folder'"]);
 });
