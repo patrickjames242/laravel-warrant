@@ -2,6 +2,8 @@
 
 require_once __DIR__.'/Support.php';
 
+use Warrant\LanguageServer\Documents\Document;
+use Warrant\LanguageServer\Documents\Uri;
 use Warrant\LanguageServer\Features\CodeActions;
 use Warrant\LanguageServer\Features\Completion;
 use Warrant\LanguageServer\Features\Definition;
@@ -9,8 +11,10 @@ use Warrant\LanguageServer\Features\Diagnostics;
 use Warrant\LanguageServer\Features\DocumentSymbols;
 use Warrant\LanguageServer\Features\Hover;
 use Warrant\LanguageServer\Features\InlayHints;
+use Warrant\LanguageServer\Vocabulary\StaticSchemaScanner;
 use Warrant\LanguageServer\VocabularyMode;
 use Warrant\LanguageServer\Workspace;
+use Warrant\PhpSource\ClassFileLocator;
 
 /**
  * The labels completion offers at the `|` in the `.warrant` text $source.
@@ -210,10 +214,10 @@ it('describes a user relation on hover where it is declared, and jumps to the me
     [$globalWorkspace, $globalDocument] = openInFixture('rules.warrant', $globalText);
 
     expect(Hover::at($workspace, $document, $position)['contents']['value'])
-        ->toBe("**user relation `own_folders` on `documents`**\n\nReaches rows of `folders` · `App\\Schemas\\FolderSchema`\n\nThe folders the user created.")
+        ->toBe("**user relation `own_folders` on `documents`**\n\nReaches many rows of `folders` · `App\\Schemas\\FolderSchema`\n\nThe folders the user created.")
         ->and(Definition::at($workspace, $document, $position)['uri'])->toEndWith('DocumentSchema.php')
         ->and(Hover::at($globalWorkspace, $globalDocument, $globalPosition)['contents']['value'])
-        ->toStartWith("**user relation `tenant_documents` on global schema `App\\Schemas\\TenancySchema`**\n\nReaches rows of `documents`")
+        ->toStartWith("**user relation `tenant_documents` on global schema `App\\Schemas\\TenancySchema`**\n\nReaches many rows of `documents`")
         ->and(Definition::at($globalWorkspace, $globalDocument, $globalPosition)['uri'])->toEndWith('TenancySchema.php');
 });
 
@@ -231,8 +235,40 @@ it('describes a row relation on hover, and jumps to the method that declares it'
     [$workspace, $document] = openInFixture('rules.warrant', $text);
 
     expect(Hover::at($workspace, $document, $position)['contents']['value'])
-        ->toBe("**row relation `folder` on `documents`**\n\nReaches rows of `folders` · `App\\Schemas\\FolderSchema`\n\nThe folder the document is filed in.")
+        ->toBe("**row relation `folder` on `documents`**\n\nReaches one row of `folders` · `App\\Schemas\\FolderSchema`\n\nThe folder the document is filed in.")
         ->and(Definition::at($workspace, $document, $position)['uri'])->toEndWith('DocumentSchema.php');
+});
+
+it('says on hover whether a relation reaches one row or many, for both kinds, and whether its target is registered', function () {
+    [$text, $position] = positionOfBar('for folders { if can(view for all of its do|cs) they can view }');
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
+
+    expect(Hover::at($workspace, $document, $position)['contents']['value'])
+        ->toStartWith("**row relation `docs` on `folders`**\n\nReaches many rows of `documents` · `App\\Schemas\\DocumentSchema`");
+
+    /* The fixture's own_folders edited to reach one folder, and its folder to
+       reach a class nobody registered. */
+    $schemaPath = fixtureRoot().'/app/Schemas/DocumentSchema.php';
+    $edited = str_replace(
+        ['UserRelationToMany(FolderSchema::class', 'RowRelationToOne(FolderSchema::class'],
+        ['UserRelationToOne(FolderSchema::class', 'RowRelationToOne(\\App\\Unregistered::class'],
+        (string) file_get_contents($schemaPath),
+    );
+    $vocabulary = (new StaticSchemaScanner(fixtureRoot(), ClassFileLocator::forProject(fixtureRoot()), [$schemaPath => $edited]))->scan();
+    $hover = static function (string $source) use ($vocabulary): string {
+        [$text, $position] = positionOfBar($source);
+        $path = fixtureRoot().'/rules.warrant';
+        $document = new Document(Uri::fromPath($path), $path, $text, 1);
+        $workspace = new Workspace(fixtureRoot(), VocabularyMode::Static, $vocabulary);
+        $workspace->open($document);
+
+        return Hover::at($workspace, $document, $position)['contents']['value'];
+    };
+
+    expect($hover('for documents { if can(view for their own_fol|ders) they can view }'))
+        ->toStartWith("**user relation `own_folders` on `documents`**\n\nReaches one row of `folders` · `App\\Schemas\\FolderSchema`")
+        ->and($hover('for documents { if can(view for its fol|der) they can view }'))
+        ->toStartWith("**row relation `folder` on `documents`**\n\nReaches one row of `App\\Unregistered`, which is not a registered schema.");
 });
 
 it('reports a relation the schema does not declare, and offers the closest one', function () {

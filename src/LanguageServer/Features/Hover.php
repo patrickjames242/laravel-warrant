@@ -119,6 +119,9 @@ final class Hover
     }
 
     /**
+     * Which schema a relation reaches, and whether one row of it or many, since
+     * rule text must quantify one that reaches many.
+     *
      * @param Declaration $declaration A row or user relation.
      */
     private static function relationDetail(Declaration $declaration, Workspace $workspace): string
@@ -130,10 +133,11 @@ final class Hover
         }
 
         $targetKey = $workspace->vocabulary()->keyOf($definition->targetSchemaClass);
+        $rows = $definition->isToMany ? 'many rows' : 'one row';
 
         return $targetKey === null
-            ? "Reaches `{$definition->targetSchemaClass}`, which is not a registered schema."
-            : "Reaches rows of `{$targetKey}` · `{$definition->targetSchemaClass}`";
+            ? "Reaches {$rows} of `{$definition->targetSchemaClass}`, which is not a registered schema."
+            : "Reaches {$rows} of `{$targetKey}` · `{$definition->targetSchemaClass}`";
     }
 
     /**
