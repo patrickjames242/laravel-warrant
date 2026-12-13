@@ -323,3 +323,41 @@ it('renames a condition a trait declares, finding its method in the trait\'s fil
         'open.warrant:0:19 on_team',
     ]);
 });
+
+it('renames a user relation named by its key from rule text: the key, and every use', function () {
+    [$text, $position] = positionOfBar('for documents { if can(view for their own_fol|ders) they can view }');
+    [$workspace, $document] = openInFixture('open.warrant', $text);
+
+    expect(Rename::prepare($workspace, $document, $position))->toBe([
+        'range' => ['start' => ['line' => 0, 'character' => 38], 'end' => ['line' => 0, 'character' => 49]],
+        'placeholder' => 'own_folders',
+    ])->and(describeEdits(Rename::edits($workspace, $document, $position, 'my_folders', false)))->toBe([
+        'app/Schemas/DocumentSchema.php:91:67 my_folders',
+        'open.warrant:0:38 my_folders',
+    ]);
+});
+
+it('renames a global schema\'s user relation named by its method: the method, and every use', function () {
+    [$text, $position] = positionOfBar('for billing { if can(view for their tenant_doc|uments) they can view }');
+    [$workspace, $document] = openInFixture('open.warrant', $text);
+
+    expect(describeEdits(Rename::edits($workspace, $document, $position, 'tenant_docs', false)))->toBe([
+        'app/Schemas/TenancySchema.php:46:20 tenantDocs',
+        'open.warrant:0:36 tenant_docs',
+    ]);
+});
+
+it('refuses a user relation\'s rename to a name that would change what a lookup finds, and allows one a row relation has', function () {
+    [$text, $position] = positionOfBar('for documents { if can(view for their own_fol|ders) they can view }');
+    [$workspace, $document] = openInFixture('open.warrant', $text);
+    $renaming = static fn (string $newName): string => failureOf(static fn () => Rename::edits($workspace, $document, $position, $newName, false));
+
+    expect($renaming('in_team'))->toContain("'in_team'")
+        ->and($renaming('tenant_documents'))->toContain("'tenant_documents'")
+        ->and(describeEdits(Rename::edits($workspace, $document, $position, 'folder', false)))->toContain('open.warrant:0:38 folder');
+
+    [$text, $position] = positionOfBar('for billing { if can(view for their tenant_doc|uments) they can view }');
+    [$workspace, $document] = openInFixture('open.warrant', $text);
+
+    expect(failureOf(static fn () => Rename::edits($workspace, $document, $position, 'own_folders', false)))->toContain("'own_folders'");
+});

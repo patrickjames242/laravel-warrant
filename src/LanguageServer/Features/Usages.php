@@ -55,7 +55,9 @@ final class Usages
      * The uses in the project's rule text of what $member of $path declares, and
      * for a condition, template, row relation or user relation the names a rename
      * of it must not take: those its kind already has in each schema that has it,
-     * with a condition's counted with either relation's. An ability or a constant
+     * with a condition's counted with either relation's, and for a condition,
+     * template or user relation those that would change which declaration a name
+     * is looked up to. An ability or a constant
      * is not renamed, so it has none, and neither has a schema. Null when $member
      * of $path declares no condition, template, relation, ability, constant or
      * schema the server knows.
@@ -89,7 +91,7 @@ final class Usages
                         continue;
                     }
 
-                    $found ??= [$kind, $declaration->name];
+                    $found ??= [$kind, $declaration->name, $schema->key === null];
 
                     /* A schema refuses a condition named like either kind of
                        relation, so a condition's rename avoids both, and a
@@ -111,7 +113,20 @@ final class Usages
             return self::ofSchema($workspace, $path, $member);
         }
 
-        [$kind, $name] = $found;
+        [$kind, $name, $declaredByAGlobal] = $found;
+
+        /* A condition, template or user relation is looked up in the schema its
+           text was written for, then in the global schemas, and the first that
+           declares the name is the one it means. A new name a global schema
+           already has would hide that global's from every schema's text, and one
+           a keyed schema already has would be hidden by it in that schema's, so
+           a global's rename avoids every schema's names of its kind, and a keyed
+           schema's avoids the globals'. */
+        if (in_array($kind, ['condition', 'template', 'user relation'], true)) {
+            foreach ($declaredByAGlobal ? [...array_values($vocabulary->schemas), ...$vocabulary->globals] : $vocabulary->globals as $schema) {
+                array_push($taken, ...array_map('strval', array_keys(self::ofKind($schema, $kind))));
+            }
+        }
         $usages = [];
 
         foreach (self::documentsThatMayWrite($workspace, $kind, $name) as $document) {
