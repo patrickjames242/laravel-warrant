@@ -4,6 +4,57 @@ Changes to the `laravel-warrant` package. Releases up to v4.3.4 are described in
 the [GitHub releases](https://github.com/patrickjames242/laravel-warrant/releases).
 The VS Code extension keeps its own changelog in `editors/vscode/CHANGELOG.md`.
 
+## 4.15.0 — 2026-12-13
+
+### Added
+
+- User relations. A `#[UserRelationToOne(TargetSchema::class)]` or
+  `#[UserRelationToMany(TargetSchema::class)]` method says how the user being
+  checked reaches rows of another schema, by narrowing
+  `UserRelationContext::$relatedQuery` with `relatedColumn()` and `userColumn()`.
+  Any schema may declare one, global schemas among them, and rule text follows it
+  by name after `their`, as `can(view for their team)` or
+  `check(is_active for any of their managed_teams)`, looked up as a condition is:
+  in the schema the text was written in, then in the global schemas. It compiles
+  to an `exists` over the related rows, starting from the user, so it holds with
+  or without a row. The builders write it as `->their()`, `->anyOfTheir()` and
+  `->allOfTheir()`. Validation, reachability, the formatter, the language server
+  and the editor grammars read it, and `their` is a reserved word.
+- Hover on a relation says whether it reaches one row or many.
+- Quick fixes write `any of` or `all of` before a relation to many rows written
+  with neither, and drop a quantifier before a relation to one row. Completion
+  offers a relation to many rows after a bare `its` or `their` by writing
+  `any of` before the handle, and only relations to many rows after a
+  quantifier.
+
+### Changed
+
+- Every relation says whether it reaches one row or many. `#[RowRelation]` is
+  replaced by `#[RowRelationToOne]` and `#[RowRelationToMany]`; `RowRelation`
+  and `UserRelation` are abstract bases that mark nothing, and a method marked
+  with either, or with both a to-one and a to-many attribute, is refused when its
+  schema is read. `RowRelationDefinition` and `UserRelationDefinition` carry
+  `isToMany`.
+- A reference through a relation to many rows must say `any of` or `all of`;
+  `its documents` alone is refused with `unquantified-to-many-relation`. A
+  quantifier before a relation to one row is refused with
+  `quantified-to-one-relation`. A schema handle with no quantifier still means
+  `any of`.
+- A row or user relation keyed by a word rule text reads as a keyword or a
+  literal is refused when its schema is read.
+- A relation reaching a global schema is reported as reaching no rows,
+  `row-target-on-rowless-schema`, rather than as reaching an unregistered schema.
+
+### Fixed
+
+- A name in the text a global schema's template or derived condition answers
+  with is looked up from that global schema inside a `when` block too, rather
+  than from the schema the block is written in.
+- A rename in the language server is refused when the new name would change
+  which declaration a condition, template or user relation is looked up to.
+- The editors find a relation's key given by position when its attribute is
+  imported under another name.
+
 ## 4.14.1 — 2026-12-12
 
 ### Added
