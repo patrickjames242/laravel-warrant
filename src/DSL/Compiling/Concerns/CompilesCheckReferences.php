@@ -18,6 +18,7 @@ use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
 use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\DSL\Resolution\KeyedSchemaId;
 use Warrant\Schema\Context\ContextPolicy;
@@ -59,7 +60,7 @@ trait CompilesCheckReferences
             ));
         }
 
-        $bKey = $this->hopTargetKey($node->handle);
+        $bKey = $this->hopTargetKey($node->handle, $ctx);
         $bSchema = $this->hopTarget($node->handle, $bKey);
 
         /* Before anything is resolved, because a malformed handle stays malformed
@@ -104,12 +105,14 @@ trait CompilesCheckReferences
             userRow: $ctx->userRow,
             checkContext: $bContext,
             callStack: $ctx->callStack->enter(Call::check($bSchema::class)),
-            /* An `its` handle's rows go by the relation's name in the predicate,
-               as validation reads them. */
+            /* An `its` or a `their` handle's rows go by the relation's name in the
+               predicate, as validation reads them. */
             aliases: ! $bSchema instanceof IRowSchema
                 ? $this->aliases($ctx)->enteringRowlessPredicate()
                 : $this->aliases($ctx)->enteringPredicate(
-                    $node->handle instanceof RowRelationHandleNode ? $node->handle->relation->name : $bKey,
+                    $node->handle instanceof RowRelationHandleNode || $node->handle instanceof UserRelationHandleNode
+                        ? $node->handle->relation->name
+                        : $bKey,
                     $node->alias?->name,
                     $bQualifier,
                 ),
@@ -121,6 +124,19 @@ trait CompilesCheckReferences
         /* As in a can(...), a relation replaces the row matcher and its quantifier
            says how many related rows must pass. The related rows are read from
            $ctx, A's frame, before the predicate's frame is entered. */
+        if ($node->handle instanceof UserRelationHandleNode) {
+            $handle = $node->handle;
+            $this->assertSameConnection($ctx->queries, $bSchema, $bKey);
+
+            return $this->quantifiedLeaf(
+                $handle,
+                $ctx,
+                $this->relatedUserRows($handle, $bSchema, $ctx, $bQualifier, $bContext),
+                fn (): Builder => $this->relatedUserRows($handle, $bSchema, $ctx, $bQualifier, $bContext),
+                $bCompiler->compile($bCtx->forTargetRow()),
+            );
+        }
+
         if ($node->handle instanceof RowRelationHandleNode) {
             $handle = $node->handle;
             $this->assertSameConnection($ctx->queries, $bSchema, $bKey);

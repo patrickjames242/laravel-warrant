@@ -12,6 +12,7 @@ use Warrant\DSL\Compiling\WhereClause\CompiledWhereClauseNode;
 use Warrant\DSL\Parsing\ASTNodes\CrossSchemaCanNode;
 use Warrant\DSL\Parsing\ASTNodes\INode;
 use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
 use Warrant\Schema\Context\ContextPolicy;
 use Warrant\Schema\Types\Interfaces\IModelSchema;
@@ -92,7 +93,7 @@ trait CompilesAbilityReferences
             ));
         }
 
-        $bKey = $this->hopTargetKey($node->handle);
+        $bKey = $this->hopTargetKey($node->handle, $ctx);
         $bSchema = $this->hopTarget($node->handle, $bKey);
 
         /* Before anything is resolved, because a malformed handle stays malformed
@@ -150,10 +151,23 @@ trait CompilesAbilityReferences
                 : $this->aliases($ctx)->enteringRuleSet($bKey, $bQualifier),
         );
 
-        /* A relation says which of B's rows are related to A's, so it replaces the
-           row matcher: the subquery may reach many rows, and the handle's
-           quantifier says whether B must grant on any of them or all. No B model
-           is in hand, so B's rules always go to SQL. */
+        /* A relation says which of B's rows are related to A's row or to the
+           user, so it replaces the row matcher: the subquery may reach many rows,
+           and the handle's quantifier says whether B must grant on any of them or
+           all. No B model is in hand, so B's rules always go to SQL. */
+        if ($node->handle instanceof UserRelationHandleNode) {
+            $handle = $node->handle;
+            $this->assertSameConnection($ctx->queries, $bSchema, $bKey);
+
+            return $this->quantifiedLeaf(
+                $handle,
+                $ctx,
+                $this->relatedUserRows($handle, $bSchema, $ctx, $bQualifier, $bContext),
+                fn (): Builder => $this->relatedUserRows($handle, $bSchema, $ctx, $bQualifier, $bContext),
+                $bCompiler->compile($bCtx->forTargetRow()),
+            );
+        }
+
         if ($node->handle instanceof RowRelationHandleNode) {
             $handle = $node->handle;
             $this->assertSameConnection($ctx->queries, $bSchema, $bKey);

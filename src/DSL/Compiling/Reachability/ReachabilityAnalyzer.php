@@ -15,7 +15,9 @@ use Warrant\DSL\Parsing\ASTNodes\IBooleanExpressionNode;
 use Warrant\DSL\Parsing\ASTNodes\IHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\NotNode;
 use Warrant\DSL\Parsing\ASTNodes\OrNode;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\Reachability;
 use Warrant\Support\Set;
 
@@ -73,9 +75,10 @@ final class ReachabilityAnalyzer
      *   the same user is given for another schema, by key, or null when there is
      *   none to be had. Without one, every reference to another schema answers
      *   anything.
-     * @param (Closure(string $schemaKey, string $relation): ?string)|null $resolveRelationTarget
-     *   The key of the schema a row relation of $schemaKey reaches, or null when
-     *   there is none. Without one, every `its` reference answers anything.
+     * @param (Closure(string $schemaKey, RowRelationHandleNode|UserRelationHandleNode $handle): ?string)|null $resolveRelationTarget
+     *   The key of the schema the row or user relation $handle follows reaches,
+     *   from rules for $schemaKey, or null when there is none. Without one, every
+     *   `its` and `their` reference answers anything.
      */
     public function __construct(
         private readonly ?Closure $resolveRuleSet = null,
@@ -226,7 +229,7 @@ final class ReachabilityAnalyzer
 
     /**
      * The key of the schema a handle reaches from rules for $schemaKey, or null
-     * when a row relation's target cannot be found.
+     * when a relation's target cannot be found.
      *
      * A relation may reach no rows at all, so it is a row-bound reference like any
      * other: {@see overARow()} applies to it.
@@ -237,9 +240,10 @@ final class ReachabilityAnalyzer
             return $handle->schemaKey->name;
         }
 
+        /** @var RowRelationHandleNode|UserRelationHandleNode $handle Every other handle names a schema. */
         return $this->resolveRelationTarget === null
             ? null
-            : ($this->resolveRelationTarget)($schemaKey, $handle->relation->name);
+            : ($this->resolveRelationTarget)($schemaKey, $handle);
     }
 
     private function ruleSetFor(string $schemaKey): ?ExpandedSyntax

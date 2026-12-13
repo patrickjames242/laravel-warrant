@@ -22,12 +22,17 @@ use Warrant\DSL\Parsing\ASTNodes\LiteralNode;
 use Warrant\DSL\Parsing\ASTNodes\Quantifier;
 use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\SchemaHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\DSL\Parsing\ASTNodes\WithEntryNode;
+use Warrant\DSL\Resolution\FoundUserRelation;
+use Warrant\DSL\Resolution\KeyedSchemaId;
+use Warrant\DSL\Validation\LanguageRuleMessages;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Conditions\UserRow;
 use Warrant\Schema\Relations\IProvidesRowRelations;
 use Warrant\Schema\Relations\RowRelationContext;
 use Warrant\Schema\Relations\RowRelationDefinition;
+use Warrant\Schema\Relations\UserRelationContext;
 use Warrant\Schema\Types\Interfaces\IAbilitySchema;
 use Warrant\Schema\Types\Interfaces\IRowSchema;
 
@@ -63,15 +68,19 @@ trait ResolvesHopTargets
 
     /**
      * The key of the schema a handle reaches: the key it names, or the key the
-     * target of this schema's row relation is registered under.
+     * target of the row or user relation it follows is registered under.
      */
-    private function hopTargetKey(IHandleNode $handle): string
+    private function hopTargetKey(IHandleNode $handle, CompilationContext $ctx): string
     {
-        if ($handle instanceof SchemaHandleNode) {
-            return $handle->schemaKey->name;
-        }
+        $targetClass = match (true) {
+            $handle instanceof RowRelationHandleNode => $this->ownRowRelation($handle)->targetSchemaClass,
+            $handle instanceof UserRelationHandleNode => $this->userRelation($handle, $ctx)->definition->targetSchemaClass,
+            default => null,
+        };
 
-        return $this->manager->registry()->resolveSchemaKeyOrFail($this->ownRowRelation($handle)->targetSchemaClass);
+        return $targetClass === null
+            ? $handle->schemaKey->name
+            : $this->manager->registry()->resolveSchemaKeyOrFail($targetClass);
     }
 
     /**
@@ -79,7 +88,11 @@ trait ResolvesHopTargets
      */
     private static function handleLabel(IHandleNode $handle): string
     {
-        return $handle instanceof RowRelationHandleNode ? 'its '.$handle->relation->name : $handle->schemaKey->name;
+        return match (true) {
+            $handle instanceof RowRelationHandleNode => 'its '.$handle->relation->name,
+            $handle instanceof UserRelationHandleNode => 'their '.$handle->relation->name,
+            default => $handle->schemaKey->name,
+        };
     }
 
     /**
@@ -96,6 +109,18 @@ trait ResolvesHopTargets
             $this->schema::class,
             $handle->relation->name,
         ));
+    }
+
+    /**
+     * The user relation a `their` handle names, looked up from the schema the
+     * text being compiled was written in, as a condition's name is.
+     */
+    private function userRelation(UserRelationHandleNode $handle, CompilationContext $ctx): FoundUserRelation
+    {
+        $writtenIn = $ctx->writtenIn ?? new KeyedSchemaId($this->schemaKey);
+
+        return $this->manager->registry()->constructs()->userRelation($handle->relation->name, $writtenIn)
+            ?? throw new InvalidArgumentException(LanguageRuleMessages::unknownUserRelation($writtenIn, $handle->relation->name));
     }
 
     /**
@@ -188,6 +213,57 @@ trait ResolvesHopTargets
                 $relation->key,
                 $this->schema::class,
                 $relation->key,
+            ));
+        }
+
+        return $bSubquery;
+    }
+
+    /**
+     * The rows a `their` handle reaches: a subquery over the target's rows under
+     * $bQualifier, narrowed by the relation's method to those related to the user
+     * the check is for.
+     *
+     * It needs no row in scope, because it starts from the user. For a check about
+     * one user the subquery mentions nothing from the query it lands in, so the
+     * database runs it once; for a filter over users it is correlated to each row
+     * of the users query (see {@see UserRow}). The relation's method is called on
+     * the schema that declares it, which may be a global schema.
+     *
+     * The method may only add where clauses, as a condition may, and must add at
+     * least one: a relation that adds none reaches every row of the target, so an
+     * `exists` over it answers for any row at all rather than the related ones.
+     *
+     * @param array<string, mixed> $bContext
+     */
+    private function relatedUserRows(
+        UserRelationHandleNode $handle,
+        IRowSchema $bSchema,
+        CompilationContext $ctx,
+        string $bQualifier,
+        array $bContext,
+    ): Builder {
+        $found = $this->userRelation($handle, $ctx);
+        $declaringSchema = $found->schema();
+        $bSubquery = $bSchema->fromRows($ctx->queries->newQuery(), $bQualifier);
+
+        $declaringSchema->invokeUserRelation($found->definition, new UserRelationContext(
+            $ctx->userRow,
+            $bSchema->conditionQuery($bSubquery, $bQualifier),
+            $bQualifier,
+            $bContext,
+        ));
+
+        $this->assertOnlyWhereClauses($bSubquery, sprintf('User relation [%s]', $found->definition->key));
+
+        if ($bSubquery->wheres === []) {
+            throw new InvalidArgumentException(sprintf(
+                'User relation [%s] on schema [%s] added no where clause; a relation must narrow the related '
+                    .'rows to the ones related to the user, as in '
+                    .'$c->relatedQuery->where($c->relatedColumn(\'id\'), $c->userColumn(\'%s_id\')).',
+                $found->definition->key,
+                $found->schemaClass(),
+                $found->definition->key,
             ));
         }
 

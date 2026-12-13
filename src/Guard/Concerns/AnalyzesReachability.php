@@ -5,6 +5,8 @@ namespace Warrant\Guard\Concerns;
 use Warrant\AbilityMatchMode;
 use Warrant\DSL\Compiling\Reachability\ReachabilityAnalyzer;
 use Warrant\DSL\Parsing\ASTNodes\ExpandedSyntax;
+use Warrant\DSL\Parsing\ASTNodes\RowRelationHandleNode;
+use Warrant\DSL\Parsing\ASTNodes\UserRelationHandleNode;
 use Warrant\Reachability;
 
 /**
@@ -53,13 +55,22 @@ trait AnalyzesReachability
     }
 
     /**
-     * The key of the schema row relation $relation of $schemaKey reaches, which
-     * is where a `can(... for its <relation>)` in the rules leads. Null for a
+     * The key of the schema the relation $handle follows reaches, which is where a
+     * `can(... for its <relation>)` or `can(... for their <relation>)` in the
+     * rules for $schemaKey leads. A row relation is $schemaKey's own; a user
+     * relation is looked up from the schema its text was written in. Null for a
      * relation nobody declares, which validation reports.
      */
-    private function relationTargetFor(string $schemaKey, string $relation): ?string
+    private function relationTargetFor(string $schemaKey, RowRelationHandleNode|UserRelationHandleNode $handle): ?string
     {
-        return $this->manager->registry()->constructs()->rowRelation($relation, $schemaKey)?->targetKey;
+        $lookup = $this->manager->registry()->constructs();
+
+        return $handle instanceof RowRelationHandleNode
+            ? $lookup->rowRelation($handle->relation->name, $schemaKey)?->targetKey
+            : $lookup->userRelation(
+                $handle->relation->name,
+                $lookup->writtenIn($handle->location->source->producer(), $schemaKey),
+            )?->targetKey;
     }
 
     /**
