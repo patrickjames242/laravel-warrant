@@ -88,7 +88,7 @@ it('reads user relations, on a schema and on a global schema, with a key given b
     $own = $vocabulary->schema('documents')->userRelations['own_folders'];
     $tenancy = $vocabulary->globalSchema('App\Schemas\TenancySchema');
 
-    expect(array_keys($vocabulary->schema('documents')->userRelations))->toBe(['own_folders'])
+    expect(array_keys($vocabulary->schema('documents')->userRelations))->toBe(['own_folders', 'home_folder'])
         ->and(array_keys($vocabulary->schema('documents')->rowRelations))->toBe(['folder'])
         ->and($own->definition->methodName)->toBe('createdFolders')
         ->and($own->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema')
@@ -159,7 +159,7 @@ it('reads a user relation whose attribute is imported, under its own name or ano
 
     $index = (new StaticSchemaScanner(fixtureRoot(), ClassFileLocator::forProject(fixtureRoot()), [$path => $edited]))->scan();
 
-    expect(array_keys($index->schema('documents')->userRelations))->toBe(['my_folders'])
+    expect(array_keys($index->schema('documents')->userRelations))->toBe(['my_folders', 'home_folder'])
         ->and($index->schema('documents')->userRelations['my_folders']->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema');
 });
 

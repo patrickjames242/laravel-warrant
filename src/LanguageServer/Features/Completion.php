@@ -31,6 +31,10 @@ use Warrant\Schema\Relations\UserRelationDefinition;
  * in a `can(...)` or `check(...)` handle, where a row is nearly always meant:
  * as a snippet, for an editor that takes snippets, and when no `(` already
  * follows the cursor.
+ *
+ * After `its` or `their` a relation to many rows is offered only with `any of`
+ * written before the handle, since rule text must say how many of its rows
+ * pass; after a quantifier only relations to many rows are offered.
  */
 final class Completion
 {
@@ -128,14 +132,13 @@ final class Completion
         $completion->before = array_values(array_filter($significant, static fn (Token $token): bool => $token->endOffset() <= $prefixStart));
         $completion->after = array_values(array_filter($significant, static fn (Token $token): bool => $token->offset >= $offset));
 
-        $range = $document->rangeOf(
-            $located->fragment->fragment->fileOffsetOf($prefixStart),
-            $located->fragment->fragment->fileOffsetOf($offset, isEnd: true),
-        );
+        $fragment = $located->fragment->fragment;
+        $range = $document->rangeOf($fragment->fileOffsetOf($prefixStart), $fragment->fileOffsetOf($offset, isEnd: true));
 
         return array_map(
-            static function (array $item) use ($range, $snippets): array {
+            static function (array $item) use ($range, $snippets, $document, $fragment): array {
                 $isSnippet = $item[4] ?? false;
+                $quantifyAt = isset($item[5]) ? $fragment->fileOffsetOf($item[5]) : null;
 
                 return [
                     'label' => $item[0],
@@ -143,6 +146,7 @@ final class Completion
                     'detail' => $item[2],
                     'textEdit' => ['range' => $range, 'newText' => $isSnippet && ! $snippets ? $item[0] : $item[3] ?? $item[0]],
                     ...($isSnippet && $snippets ? ['insertTextFormat' => self::SNIPPET] : []),
+                    ...($quantifyAt === null ? [] : ['additionalTextEdits' => [['range' => $document->rangeOf($quantifyAt, $quantifyAt), 'newText' => 'any of ']]]),
                 ];
             },
             $completion->items(),
@@ -151,9 +155,10 @@ final class Completion
 
     /**
      * What belongs at the cursor, each as its label, kind, detail, the text it
-     * inserts when that is not the label, and whether that text is a snippet.
+     * inserts when that is not the label, whether that text is a snippet, and
+     * the offset in the fragment to write `any of` at, when choosing it needs one.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function items(): array
     {
@@ -168,8 +173,8 @@ final class Completion
                 => $this->constantsDeclaredBy($this->before[count($this->before) - 2]->lexeme),
             $p1 === TokenType::AS, $p1 === TokenType::DOT, $p1 === TokenType::BECAUSE, $p1 === TokenType::OTHERWISE => [],
             $p1 === TokenType::FOR => $this->afterFor(),
-            $p1 === TokenType::ITS => $this->rowRelations(),
-            $p1 === TokenType::THEIR => $this->userRelations(),
+            $p1 === TokenType::ITS => $this->rowRelations(quantified: $p2 === TokenType::OF),
+            $p1 === TokenType::THEIR => $this->userRelations(quantified: $p2 === TokenType::OF),
             $p1 === TokenType::ANY, $p1 === TokenType::ALL => [['of', self::KIND_KEYWORD, 'the rows the handle reaches', 'of ']],
             $p1 === TokenType::OF => $this->handleStart(rowsOnly: true),
             $p1 === TokenType::WITH => $this->contextKeys($this->handleSchema()),
@@ -304,7 +309,7 @@ final class Completion
      * After `for`: a schema in a `for` header or a handle, an ability in an
      * `@include`'s list. A handle may also start with a quantifier.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function afterFor(): array
     {
@@ -327,16 +332,17 @@ final class Completion
      * What a handle's target starts with: `its`, when the schema the rules are
      * about declares a row relation, and `their`, when a schema the text can see
      * declares a user relation, then the schemas. After a quantifier only a
-     * schema with rows can follow, since a quantifier counts rows.
+     * relation to many rows or a schema with rows can follow, since a
+     * quantifier counts rows.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function handleStart(bool $rowsOnly): array
     {
-        $its = ($this->schema($this->scopeSchemaKey)?->rowRelations ?? []) !== []
+        $its = $this->rowRelations(quantified: $rowsOnly) !== []
             ? [['its', self::KIND_KEYWORD, 'the rows a row relation of this schema reaches', 'its ']]
             : [];
-        $their = $this->userRelations() !== []
+        $their = $this->userRelations(quantified: $rowsOnly) !== []
             ? [['their', self::KIND_KEYWORD, 'the rows a user relation reaches from the user', 'their ']]
             : [];
 
@@ -347,51 +353,77 @@ final class Completion
      * After `its`: the row relations of the schema the rules are about, each with
      * the schema it reaches.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @param bool $quantified Whether `any of` or `all of` is written before
+     *   `its`, which leaves only the relations to many rows.
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
-    private function rowRelations(): array
+    private function rowRelations(bool $quantified): array
     {
-        return array_values(array_map(
-            static fn (Declaration $relation): array => [
-                $relation->name,
-                self::KIND_PROPERTY,
-                $relation->definition instanceof RowRelationDefinition ? $relation->definition->targetSchemaClass : '',
-            ],
-            $this->schema($this->scopeSchemaKey)?->rowRelations ?? [],
-        ));
+        $items = [];
+
+        foreach ($this->schema($this->scopeSchemaKey)?->rowRelations ?? [] as $relation) {
+            if ($relation->definition instanceof RowRelationDefinition) {
+                $items[] = $this->relationItem($relation->name, $relation->definition->targetSchemaClass, $relation->definition->isToMany, $quantified);
+            }
+        }
+
+        return array_values(array_filter($items));
     }
 
     /**
      * After `their`: the user relations the text at the cursor can see, as
      * {@see conditions()} finds conditions, each with the schema it reaches.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @param bool $quantified Whether `any of` or `all of` is written before
+     *   `their`, which leaves only the relations to many rows.
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
-    private function userRelations(): array
+    private function userRelations(bool $quantified): array
     {
         $items = [];
 
         foreach ($this->searched($this->writtenIn) as $schema) {
             foreach ($schema->userRelations as $name => $declaration) {
-                $items[(string) $name] ??= [
-                    (string) $name,
-                    self::KIND_PROPERTY,
-                    self::detail(
-                        $declaration->definition instanceof UserRelationDefinition ? $declaration->definition->targetSchemaClass : '',
-                        $schema,
-                    ),
-                ];
+                if ($declaration->definition instanceof UserRelationDefinition && ! isset($items[(string) $name])) {
+                    $items[(string) $name] = $this->relationItem(
+                        (string) $name,
+                        self::detail($declaration->definition->targetSchemaClass, $schema),
+                        $declaration->definition->isToMany,
+                        $quantified,
+                    );
+                }
             }
         }
 
-        return array_values($items);
+        return array_values(array_filter($items));
+    }
+
+    /**
+     * A relation as a completion item, or null where it cannot stand: one to a
+     * single row after a quantifier. One to many rows after a bare `its` or
+     * `their` writes `any of` before that word.
+     *
+     * @param string $detail What the item shows beside its name.
+     * @return array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}|null
+     */
+    private function relationItem(string $name, string $detail, bool $isToMany, bool $quantified): ?array
+    {
+        if ($quantified) {
+            return $isToMany ? [$name, self::KIND_PROPERTY, $detail] : null;
+        }
+
+        if (! $isToMany) {
+            return [$name, self::KIND_PROPERTY, $detail];
+        }
+
+        return [$name, self::KIND_PROPERTY, "any of · {$detail}", $name, false, $this->before[count($this->before) - 1]->offset];
     }
 
     /**
      * After a comma: another ability when it is in an ability list, another
      * argument when it is in an argument list.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function afterComma(): array
     {
@@ -418,7 +450,7 @@ final class Completion
     /**
      * After a whole operand, or a whole can/cannot clause.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function afterOperand(): array
     {
@@ -494,7 +526,7 @@ final class Completion
      *
      * @param bool $topLevel Whether the cursor is outside every block, where a
      *   `for` header may start one.
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function entryStart(bool $topLevel): array
     {
@@ -514,7 +546,7 @@ final class Completion
      * the check names, and `check(` is left out, because a predicate holds no
      * `check(...)` of its own.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function expressionStart(): array
     {
@@ -556,7 +588,7 @@ final class Completion
      * What may start an argument, beyond a literal or a binding: a reference,
      * or a constant a bare name written here may mean, abilities included.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function argumentStarts(): array
     {
@@ -580,7 +612,7 @@ final class Completion
      * After `<schema>.`: the constants the schema keyed $schemaKey declares
      * itself, its abilities among them, which a prefixed name alone reaches.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function constantsDeclaredBy(string $schemaKey): array
     {
@@ -688,7 +720,7 @@ final class Completion
 
     /**
      * @param bool $rowsOnly Leave out the schemas that have no rows.
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function schemas(bool $rowsOnly = false): array
     {
@@ -726,7 +758,7 @@ final class Completion
     /**
      * @param string|null $schemaKey The schema whose abilities to offer.
      * @param bool $withWildcard Whether `*` may stand for every ability here.
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function abilities(?string $schemaKey, bool $withWildcard = false): array
     {
@@ -746,7 +778,7 @@ final class Completion
      * it.
      *
      * @param ISchemaId|null $writtenIn Where the name is written.
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function conditions(?ISchemaId $writtenIn): array
     {
@@ -770,7 +802,7 @@ final class Completion
      * The templates an `@include` at the cursor may name, as {@see conditions()}
      * finds conditions.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function templates(): array
     {
@@ -816,7 +848,7 @@ final class Completion
 
     /**
      * @param string|null $schemaKey The schema whose context keys to offer.
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function contextKeys(?string $schemaKey): array
     {
@@ -830,7 +862,7 @@ final class Completion
      * The frame names a `@column` may give at the cursor, each inserted with the
      * `.` that follows it.
      *
-     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool}>
+     * @return list<array{0: string, 1: int, 2: string, 3?: string, 4?: bool, 5?: int}>
      */
     private function frames(): array
     {

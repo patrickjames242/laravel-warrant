@@ -11,7 +11,9 @@ use Warrant\LanguageServer\Workspace;
 /**
  * Quick fixes for the diagnostics the editor shows: for a schema, ability,
  * condition, template or constant name that is not declared, the declared
- * names closest to it.
+ * names closest to it; for a relation to many rows written with no quantifier,
+ * `any of` or `all of` before it; and for a quantifier before a relation to one
+ * row, the quantifier dropped.
  */
 final class CodeActions
 {
@@ -30,6 +32,12 @@ final class CodeActions
 
         foreach ($context['diagnostics'] ?? [] as $diagnostic) {
             $code = DiagnosticCode::tryFrom((string) ($diagnostic['code'] ?? ''));
+
+            if ($code === DiagnosticCode::UnquantifiedToManyRelation || $code === DiagnosticCode::QuantifiedToOneRelation) {
+                array_push($actions, ...self::quantifierFixes($document, $diagnostic, $code));
+
+                continue;
+            }
 
             if (! in_array($code, [DiagnosticCode::UnknownSchema, DiagnosticCode::UnknownAbility, DiagnosticCode::UnknownCondition, DiagnosticCode::UnknownTemplate, DiagnosticCode::UnknownRowRelation, DiagnosticCode::UnknownUserRelation, DiagnosticCode::UnknownConstant], true)) {
                 continue;
@@ -56,6 +64,53 @@ final class CodeActions
         }
 
         return $actions;
+    }
+
+    /**
+     * For a relation to many rows, `any of` and `all of` written before the
+     * `its` or `their` that starts its handle; for a quantifier before a relation
+     * to one row, the quantifier taken out with the space after it.
+     *
+     * @param Document $document An open document.
+     * @param array<string, mixed> $diagnostic An LSP diagnostic: over the relation's
+     *   name for one to many rows, over the quantifier for one to one row.
+     * @return list<array<string, mixed>> LSP `CodeAction` objects.
+     */
+    private static function quantifierFixes(Document $document, array $diagnostic, DiagnosticCode $code): array
+    {
+        $range = $diagnostic['range'] ?? null;
+
+        if (! is_array($range) || ! isset($range['start'], $range['end'])) {
+            return [];
+        }
+
+        $start = $document->offsetAt($range['start']);
+        $end = $document->offsetAt($range['end']);
+        $action = static fn (string $title, int $from, int $to, string $newText, bool $isPreferred): array => [
+            'title' => $title,
+            'kind' => 'quickfix',
+            'diagnostics' => [$diagnostic],
+            'isPreferred' => $isPreferred,
+            'edit' => ['changes' => [$document->uri => [['range' => $document->rangeOf($from, $to), 'newText' => $newText]]]],
+        ];
+
+        if ($code === DiagnosticCode::QuantifiedToOneRelation) {
+            $written = (string) preg_replace('/\s+/', ' ', substr($document->text, $start, $end - $start));
+            $space = strspn($document->text, " \t\r\n", $end);
+
+            return [$action("Drop '{$written}'", $start, $end + $space, '', true)];
+        }
+
+        if (preg_match('/\b(?:its|their)\s+$/', substr($document->text, 0, $start), $match, PREG_OFFSET_CAPTURE) !== 1) {
+            return [];
+        }
+
+        $handleStart = $match[0][1];
+
+        return [
+            $action('Ask about any of them', $handleStart, $handleStart, 'any of ', true),
+            $action('Ask about all of them', $handleStart, $handleStart, 'all of ', false),
+        ];
     }
 
     /**

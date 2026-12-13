@@ -40,7 +40,7 @@ it('finds every use of a condition in the project, open documents included, and 
             'open.warrant:0:19',
         ])
         ->and($found['usages'][4]['range']['end'])->toBe(['line' => 0, 'character' => 27])
-        ->and($found['taken'])->toBe(['folder', 'in_current_tenant', 'in_folder', 'in_team', 'is_staff', 'is_tenant_staff', 'own_folders', 'owner_or_team']);
+        ->and($found['taken'])->toBe(['folder', 'home_folder', 'in_current_tenant', 'in_folder', 'in_team', 'is_staff', 'is_tenant_staff', 'own_folders', 'owner_or_team']);
 });
 
 it('reads an open document as the editor has it, not as it is on disk', function () {
@@ -212,10 +212,10 @@ it('finds every use of a user relation, from the schema that declares it and fro
     expect($own['kind'])->toBe('user relation')
         ->and($own['name'])->toBe('own_folders')
         ->and(usageStarts($own['usages']))->toBe(['open.warrant:0:38'])
-        ->and($own['taken'])->toBe(['in_folder', 'in_team', 'is_owner', 'owner_or_team', 'tenant_documents'])
+        ->and($own['taken'])->toBe(['home_folder', 'in_folder', 'in_team', 'is_owner', 'owner_or_team', 'tenant_documents'])
         ->and($tenant['kind'])->toBe('user relation')
         ->and(usageStarts($tenant['usages']))->toBe(['open.warrant:0:80', 'open.warrant:1:42'])
-        ->and($tenant['taken'])->toBe(['docs', 'in_current_tenant', 'is_staff', 'is_tenant_staff', 'own_folders']);
+        ->and($tenant['taken'])->toBe(['docs', 'home_folder', 'in_current_tenant', 'is_staff', 'is_tenant_staff', 'own_folders']);
 });
 
 it('tells a row relation and a user relation of the same name apart', function () {

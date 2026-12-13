@@ -141,8 +141,9 @@ it('offers only the globals\' user relations after their in a global\'s text, an
     [$workspace, $document] = openInFixture('rules.warrant', $text);
 
     expect(array_column(Completion::at($workspace, $document, $position), 'detail', 'label'))->toBe([
-        'own_folders' => 'App\Schemas\FolderSchema',
-        'tenant_documents' => 'App\Schemas\DocumentSchema from global App\Schemas\TenancySchema',
+        'own_folders' => 'any of · App\Schemas\FolderSchema',
+        'home_folder' => 'App\Schemas\FolderSchema',
+        'tenant_documents' => 'any of · App\Schemas\DocumentSchema from global App\Schemas\TenancySchema',
     ]);
 });
 

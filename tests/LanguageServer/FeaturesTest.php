@@ -164,7 +164,8 @@ it('offers row relations after its, and reads a relation handle through to the s
 it('offers a quantifier in a handle, of after it, and then only what has rows', function () {
     expect(completionLabels('for documents { if can(view for all | }'))->toBe(['of'])
         ->and(completionLabels('for documents { if check(is_shared for any | }'))->toBe(['of'])
-        ->and(completionLabels('for documents { if can(view for all of | }'))->toBe(['its', 'their', 'documents', 'folders'])
+        ->and(completionLabels('for documents { if can(view for all of | }'))->toBe(['their', 'documents', 'folders'])
+        ->and(completionLabels('for folders { if can(view for all of | }'))->toBe(['its', 'their', 'documents', 'folders'])
         ->and(completionLabels('for billing { if can(view for any of | }'))->toBe(['their', 'documents', 'folders'])
         ->and(completionLabels('for documents { @include owner_edits for | }'))->not->toContain('any of', 'all of');
 });
@@ -194,7 +195,7 @@ it('offers its only in a handle of a schema that declares a relation', function 
 });
 
 it('offers the user relations the text can see after their, its own schema\'s first, and reads one through to the schema it reaches', function () {
-    expect(completionLabels('for documents { if can(view for their | }'))->toBe(['own_folders', 'tenant_documents'])
+    expect(completionLabels('for documents { if can(view for their | }'))->toBe(['own_folders', 'home_folder', 'tenant_documents'])
         ->and(completionLabels('for billing { if can(view for their | }'))->toBe(['tenant_documents'])
         ->and(completionLabels('for documents { if can(| for their own_folders) they can view }'))->toBe(['view', 'share'])
         ->and(completionLabels('for billing { if can(| for any of their tenant_documents) they can view }'))->toBe(['view', 'edit', 'archive'])
@@ -270,6 +271,75 @@ it('says on hover whether a relation reaches one row or many, for both kinds, an
         ->and($hover('for documents { if can(view for its fol|der) they can view }'))
         ->toStartWith("**row relation `folder` on `documents`**\n\nReaches one row of `App\\Unregistered`, which is not a registered schema.");
 });
+
+it('offers after a quantifier only the relations that reach many rows', function () {
+    expect(completionLabels('for documents { if can(view for any of their | }'))->toBe(['own_folders', 'tenant_documents'])
+        ->and(completionLabels('for documents { if can(view for all of its | }'))->toBe([])
+        ->and(completionLabels('for folders { if check(is_shared for all of its | }'))->toBe(['docs']);
+});
+
+it('offers after a bare its or their every relation, writing any of before the handle for one to many rows', function () {
+    [$text, $position] = positionOfBar('for documents { if can(view for their | }');
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
+    $items = array_column(Completion::at($workspace, $document, $position), null, 'label');
+    $theirAt = strpos($text, 'their');
+
+    expect(array_keys($items))->toBe(['own_folders', 'home_folder', 'tenant_documents'])
+        ->and($items['own_folders']['detail'])->toBe('any of · App\\Schemas\\FolderSchema')
+        ->and($items['own_folders']['textEdit']['newText'])->toBe('own_folders')
+        ->and($items['own_folders']['additionalTextEdits'])->toBe([[
+            'range' => $document->rangeOf($theirAt, $theirAt),
+            'newText' => 'any of ',
+        ]])
+        ->and($items['home_folder']['detail'])->toBe('App\\Schemas\\FolderSchema')
+        ->and($items['home_folder'])->not->toHaveKey('additionalTextEdits');
+
+    [$text, $position] = positionOfBar('for folders { if can(view for its d| }');
+    [$workspace, $document] = openInFixture('rules.warrant', $text);
+    $items = Completion::at($workspace, $document, $position);
+    $itsAt = strpos($text, 'its');
+
+    expect(array_column($items, 'label'))->toBe(['docs'])
+        ->and($items[0]['additionalTextEdits'][0]['range'])->toBe($document->rangeOf($itsAt, $itsAt));
+});
+
+it('offers any of and all of for a relation to many rows written with no quantifier', function (string $source, string $handle) {
+    [$workspace, $document] = openInFixture('rules.warrant', $source);
+    $diagnostics = Diagnostics::of($workspace, $document);
+    $actions = CodeActions::for($workspace, $document, ['diagnostics' => $diagnostics]);
+    $applied = static function (array $action) use ($document): string {
+        $edit = $action['edit']['changes'][$document->uri][0];
+        $start = $document->offsetAt($edit['range']['start']);
+
+        return substr($document->text, 0, $start).$edit['newText'].substr($document->text, $document->offsetAt($edit['range']['end']));
+    };
+
+    expect(array_column($diagnostics, 'code'))->toBe(['unquantified-to-many-relation'])
+        ->and(array_column($actions, 'title'))->toBe(['Ask about any of them', 'Ask about all of them'])
+        ->and(array_column($actions, 'isPreferred'))->toBe([true, false])
+        ->and($applied($actions[0]))->toBe(str_replace($handle, "any of {$handle}", $source))
+        ->and($applied($actions[1]))->toBe(str_replace($handle, "all of {$handle}", $source));
+})->with([
+    'its' => ['for folders { if can(view for its docs) they can view }', 'its docs'],
+    'their' => ['for documents { if check(is_shared for their own_folders) they can view }', 'their own_folders'],
+    'their over two lines' => ["for documents { if can(view for their\n    own_folders) they can view }", "their\n    own_folders"],
+]);
+
+it('offers to drop a quantifier before a relation to one row', function (string $source, string $title, string $fixed) {
+    [$workspace, $document] = openInFixture('rules.warrant', $source);
+    $diagnostics = Diagnostics::of($workspace, $document);
+    $actions = CodeActions::for($workspace, $document, ['diagnostics' => $diagnostics]);
+    $edit = $actions[0]['edit']['changes'][$document->uri][0];
+    $start = $document->offsetAt($edit['range']['start']);
+
+    expect(array_column($diagnostics, 'code'))->toBe(['quantified-to-one-relation'])
+        ->and(array_column($actions, 'title'))->toBe([$title])
+        ->and(substr($source, 0, $start).$edit['newText'].substr($source, $document->offsetAt($edit['range']['end'])))->toBe($fixed);
+})->with([
+    'any of its' => ['for documents { if can(view for any of its folder) they can view }', "Drop 'any of'", 'for documents { if can(view for its folder) they can view }'],
+    'all of their' => ['for documents { if can(view for all of their home_folder) they can view }', "Drop 'all of'", 'for documents { if can(view for their home_folder) they can view }'],
+    'over two lines' => ["for documents { if can(view for all\n    of its folder) they can view }", "Drop 'all of'", 'for documents { if can(view for its folder) they can view }'],
+]);
 
 it('reports a relation the schema does not declare, and offers the closest one', function () {
     [$workspace, $document] = openInFixture('rules.warrant', 'for documents { if can(view for its foldr) they can view }');

@@ -34,8 +34,10 @@ its other packages and its extensions do not matter to it.
   schema's own constants after its key and a dot. In a `can(...)` or `check(...)`
   handle it offers `any of` and `all of`, `its` when the schema declares a row
   relation, and the relations after `its`, and `their` when the schema or a
-  global schema declares a user relation, and those relations after `their`;
-  after a quantifier, only schemas with rows. A condition or template that takes
+  global schema declares a user relation, and those relations after `their`.
+  A relation to many rows chosen after a bare `its` or `their` writes `any of`
+  before the handle; after a quantifier only relations to many rows and schemas
+  with rows are offered. A condition or template that takes
   arguments completes with its parentheses open and the cursor inside, and so
   does a schema with rows in a `can(...)` or `check(...)` handle.
 - **Parameter names** before the arguments of a condition, derived condition or
@@ -54,7 +56,9 @@ its other packages and its extensions do not matter to it.
   those under `vendor/`, `node_modules/`, `storage/`, `.git/` and `.idea/`, and
   any git worktree inside the project, which is another checkout of the same code.
 - **Quick fixes** for a name that is not declared, offering the closest declared
-  names.
+  names; for a relation to many rows written with no quantifier, writing
+  `any of` or `all of` before it; and for a quantifier before a relation to one
+  row, dropping it.
 - **An outline** of the `for` blocks, ability blocks, rules and `@include`s in a
   file.
 - **Semantic colours** for constants. A bare constant looks like a condition's

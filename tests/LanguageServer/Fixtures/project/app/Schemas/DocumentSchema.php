@@ -94,4 +94,13 @@ class DocumentSchema extends BaseSchema
     {
         return $c->relatedQuery;
     }
+
+    /**
+     * The folder the user starts in.
+     */
+    #[\Warrant\Schema\Relations\UserRelationToOne(FolderSchema::class)]
+    public function homeFolder(\Warrant\Schema\Relations\UserRelationContext $c): mixed
+    {
+        return $c->relatedQuery;
+    }
 }
