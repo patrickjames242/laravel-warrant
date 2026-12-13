@@ -209,10 +209,19 @@ function stringMember(document: vscode.TextDocument, contents: vscode.Range): Ph
   const attribute = before.slice(before.lastIndexOf('#['))
   const isKey = before.includes('#[') && !/[;{}\]]/.test(attribute.slice(2)) &&
     (/^#\[\s*\\?[\w\\]+\s*\(\s*$/.test(attribute) || /[(,]\s*key\s*:\s*$/.test(attribute) ||
-      /^#\[\s*\\?(?:[\w\\]*\\)?(?:Row|User)Relation\s*\(\s*\\?[\w\\]+::class\s*,\s*$/.test(attribute))
+      new RegExp(`^#\\[\\s*\\\\?(?:[\\w\\\\]*\\\\)?(?:${relationAttributeNames(text)})\\s*\\(\\s*\\\\?[\\w\\\\]+::class\\s*,\\s*$`).test(attribute))
   const method = isKey ? METHOD_AFTER_ATTRIBUTE.exec(text.slice(end, end + REACH)) : null
 
   return method === null ? undefined : { kind: 'key', member: method[1], range: contents, text: value }
+}
+
+/**
+ * The names `text` may write a `#[RowRelation]` or `#[UserRelation]` by, as a
+ * pattern's alternatives: their own, and any alias a `use` gives either.
+ */
+function relationAttributeNames(text: string): string {
+  const aliases = [...text.matchAll(/\buse\s+\\?Warrant\\Schema\\Relations\\(?:Row|User)Relation\s+as\s+(\w+)\s*;/gi)].map((match) => match[1])
+  return ['RowRelation', 'UserRelation', ...aliases].join('|')
 }
 
 /** Whether attributes are written between the member at `offset` and the statement before it. */

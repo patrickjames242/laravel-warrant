@@ -175,6 +175,14 @@ it('finds where a declaration\'s name is written: its key when an attribute give
         ->and($describe('condition', 'missing', 'missing'))->toBeNull();
 });
 
+it('reads a relation\'s key given second to its attribute imported under another name, or written across lines', function () {
+    $aliased = "<?php\nuse Warrant\\Schema\\Relations\\UserRelation as UR;\nuse Warrant\\Schema\\Relations\\RowRelation as RR;\n\nclass S {\n    #[UR(T::class, 'my_tags')]\n    public function tags() {}\n\n    #[RR(T::class, 'parent_tag')]\n    public function parent() {}\n\n    #[UserRelation(\n        T::class,\n        'other_tags'\n    )]\n    public function others() {}\n}";
+
+    expect(describeSite(PhpDeclarationSites::of($aliased, 'user relation', 'tags', 'my_tags'), $aliased))->toBe('Key tags my_tags')
+        ->and(describeSite(PhpDeclarationSites::of($aliased, 'row relation', 'parent', 'parent_tag'), $aliased))->toBe('Key parent parent_tag')
+        ->and(describeSite(PhpDeclarationSites::of($aliased, 'user relation', 'others', 'other_tags'), $aliased))->toBe('Key others other_tags');
+});
+
 it('counts offsets in bytes, past text that is not ASCII', function () {
     $text = "<?php\n// café ☕\nclass Résumé {}";
     $site = PhpDeclarationSites::at($text, strpos($text, 'Résumé') + 1);

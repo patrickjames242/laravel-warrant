@@ -214,7 +214,7 @@ final class PhpDeclarationSites
         $isKey = preg_match('/[;{}\]]/', substr($attribute, 2)) !== 1 && (
             preg_match('/^#\[\s*\\\\?[\w\\\\]+\s*\(\s*$/', $attribute) === 1
             || preg_match('/[(,]\s*key\s*:\s*$/', $attribute) === 1
-            || preg_match('/^#\[\s*\\\\?(?:[\w\\\\]*\\\\)?(?:Row|User)Relation\s*\(\s*\\\\?[\w\\\\]+::class\s*,\s*$/', $attribute) === 1
+            || preg_match('/^#\[\s*\\\\?(?:[\w\\\\]*\\\\)?(?:'.self::relationAttributeNames($text).')\s*\(\s*\\\\?[\w\\\\]+::class\s*,\s*$/', $attribute) === 1
         );
 
         if (! $isKey || preg_match(self::METHOD_AFTER_ATTRIBUTE, substr($text, $end + 1, self::REACH), $method) !== 1) {
@@ -222,6 +222,19 @@ final class PhpDeclarationSites
         }
 
         return new PhpSite(PhpSiteKind::Key, $method[1], $start, $end, $value);
+    }
+
+    /**
+     * The names $text may write a `#[RowRelation]` or `#[UserRelation]` by, as a
+     * pattern's alternatives: their own, and any alias a `use` gives either.
+     */
+    private static function relationAttributeNames(string $text): string
+    {
+        $names = ['RowRelation', 'UserRelation'];
+
+        preg_match_all('/\buse\s+\\\\?Warrant\\\\Schema\\\\Relations\\\\(?:Row|User)Relation\s+as\s+(\w+)\s*;/i', $text, $aliases);
+
+        return implode('|', [...$names, ...$aliases[1]]);
     }
 
     /**
