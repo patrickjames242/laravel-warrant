@@ -102,6 +102,11 @@ it('refuses a method marked with the row relation base, which says neither one n
         ->toThrow(InvalidArgumentException::class, 'Method [RrBaseMarkedSchema::folder] is marked #[RowRelation], which does not say how many rows it reaches; use #[RowRelationToOne] or #[RowRelationToMany].');
 });
 
+it('refuses a method marked with an attribute of its own that extends the row relation base', function () {
+    expect(fn () => (new RrOwnAttributeSchema)->rowRelations())
+        ->toThrow(InvalidArgumentException::class, 'Method [RrOwnAttributeSchema::folder] is marked #[RrOwnRelation], which does not say how many rows it reaches; use #[RowRelationToOne] or #[RowRelationToMany].');
+});
+
 it('refuses a method marked as a row relation to one and to many', function () {
     expect(fn () => (new RrOneAndManySchema)->rowRelations())
         ->toThrow(InvalidArgumentException::class, 'Method [RrOneAndManySchema::folder] declares more than one row relation.');
@@ -230,6 +235,22 @@ class RrBaseMarkedSchema extends ModelSchema
     public const model = RrDoc::class;
 
     #[RowRelation(RrFolderSchema::class)]
+    public function folder(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+#[Attribute(Attribute::TARGET_METHOD)]
+final class RrOwnRelation extends RowRelation
+{
+}
+
+class RrOwnAttributeSchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RrOwnRelation(RrFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;

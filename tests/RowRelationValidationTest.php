@@ -12,6 +12,7 @@ use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\Diagnostic;
 use Warrant\DSL\Parsing\DiagnosticCode;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
+use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
 use Warrant\HasWarrantSchema;
 use Warrant\Schema\Abilities\Ability;
@@ -21,6 +22,7 @@ use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\RowRelationContext;
 use Warrant\Schema\Relations\RowRelationToMany;
 use Warrant\Schema\Relations\RowRelationToOne;
+use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
@@ -210,6 +212,37 @@ it('says nothing of how many rows a relation reaches when the relation is unknow
         ->toBe([[DiagnosticCode::UnknownRowRelation, 'nope']]);
 });
 
+it('reports how many rows a relation reaches beside what is wrong with its target', function (string $source, array $expected) {
+    expect(docDiagnostics($source))->toBe($expected);
+})->with([
+    'an unregistered target' => ['if can(view for all of its stray) they can view', [
+        [DiagnosticCode::QuantifiedToOneRelation, 'all of'],
+        [DiagnosticCode::RelationTargetUnregistered, 'stray'],
+    ]],
+    'a target with no rows' => ['if can(view for any of its settings) they can view', [
+        [DiagnosticCode::QuantifiedToOneRelation, 'any of'],
+        [DiagnosticCode::RowTargetOnRowlessSchema, 'settings'],
+    ]],
+]);
+
+it('reports each relation of a rule that is quantified wrongly, wherever it stands', function (string $source) {
+    expect(docDiagnostics($source))->toBe([
+        [DiagnosticCode::UnquantifiedToManyRelation, 'folders'],
+        [DiagnosticCode::QuantifiedToOneRelation, 'any of'],
+    ]);
+})->with([
+    'either side of an or' => 'if can(view for its folders) or check(is_locked for any of its folder) they can view',
+    'a when block and its otherwise' => 'when can(view for its folders) { they can view } otherwise { if can(view for any of its folder) they can view }',
+]);
+
+it('holds what a schema\'s own template or derived condition answers with to how many rows its relations reach', function (string $source, string $message) {
+    expect(fn () => expandedFor(WarrantSyntax::parse($source)->validateWithoutSchemas()->scopedTo('rv_docs'), new RvDocSchema))
+        ->toThrow(RuleValidationException::class, $message);
+})->with([
+    'a template' => ['@include any_folder_viewable for view', "Rule template [RvDocSchema::anyFolderViewable] answered with a mistake: Row relation [folders] may reach many rows;"],
+    'a derived condition' => ['if every_folder_viewable they can view', "Derived condition [RvDocSchema::everyFolderViewable] answered with a mistake: Row relation [folder] reaches one row, so there is nothing for 'all of' to count;"],
+]);
+
 it('holds a rule the builder makes to how many rows its relations reach', function () {
     $validate = static fn (WarrantRuleBuilder $rule) => validateRegistered(
         new RuleSetNode(nameNode('rv_docs'), [$rule->toRule()], SyntaxLocation::noProducer()),
@@ -318,6 +351,20 @@ class RvDocSchema extends ModelSchema
     public function folders(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('owner'), $c->ownColumn('owner'));
+    }
+
+    /* Each answers with a relation quantified wrongly, which is found when the
+       answer is expanded. */
+    #[RuleTemplate]
+    public function anyFolderViewable(): string
+    {
+        return 'if can(view for its folders) they can';
+    }
+
+    #[DerivedCondition]
+    public function everyFolderViewable(): string
+    {
+        return 'can(view for all of its folder)';
     }
 
     #[RowRelationToOne(RvStraySchema::class)]

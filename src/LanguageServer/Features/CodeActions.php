@@ -69,7 +69,8 @@ final class CodeActions
     /**
      * For a relation to many rows, `any of` and `all of` written before the
      * `its` or `their` that starts its handle; for a quantifier before a relation
-     * to one row, the quantifier taken out with the space after it.
+     * to one row, the quantifier taken out with the space after it, and named by
+     * its word, whatever comment is written inside it.
      *
      * @param Document $document An open document.
      * @param array<string, mixed> $diagnostic An LSP diagnostic: over the relation's
@@ -95,13 +96,15 @@ final class CodeActions
         ];
 
         if ($code === DiagnosticCode::QuantifiedToOneRelation) {
-            $written = (string) preg_replace('/\s+/', ' ', substr($document->text, $start, $end - $start));
+            $word = strtolower(substr($document->text, $start, 3));
             $space = strspn($document->text, " \t\r\n", $end);
 
-            return [$action("Drop '{$written}'", $start, $end + $space, '', true)];
+            return [$action("Drop '{$word} of'", $start, $end + $space, '', true)];
         }
 
-        if (preg_match('/\b(?:its|their)\s+$/', substr($document->text, 0, $start), $match, PREG_OFFSET_CAPTURE) !== 1) {
+        /* Only whitespace and `#` comments may stand between the word and the
+           relation's name. */
+        if (preg_match('/\b(?:its|their)(?:\s++|#[^\n]*+)*+$/', substr($document->text, 0, $start), $match, PREG_OFFSET_CAPTURE) !== 1) {
             return [];
         }
 

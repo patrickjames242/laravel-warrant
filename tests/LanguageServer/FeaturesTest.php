@@ -29,6 +29,28 @@ function completionLabels(string $source): array
     return array_column(Completion::at($workspace, $document, $position), 'label');
 }
 
+/**
+ * A document schema whose rules() returns $rules in a heredoc.
+ */
+function phpSchemaReturning(string $rules): string
+{
+    return "<?php\nnamespace App\\Schemas;\n\nclass DocumentSchema extends BaseSchema\n{\n    public function rules(): string\n    {\n        return <<<'WARRANT'\n            {$rules}\n            WARRANT;\n    }\n}\n";
+}
+
+/**
+ * $document's text with $action's one edit made.
+ *
+ * @param array<string, mixed> $action An LSP `CodeAction`.
+ */
+function appliedEdit(Document $document, array $action): string
+{
+    $edit = $action['edit']['changes'][$document->uri][0];
+
+    return substr($document->text, 0, $document->offsetAt($edit['range']['start']))
+        .$edit['newText']
+        .substr($document->text, $document->offsetAt($edit['range']['end']));
+}
+
 it('places diagnostics in the PHP file the rule text is written in', function () {
     $code = "<?php\nclass X {\n    public function rules(): string\n    {\n        return <<<'WARRANT'\n            if is_owner they can edti\n            WARRANT;\n    }\n}\n";
     [$workspace, $document] = openInFixture('app/X.php', str_replace('class X', 'class DocumentSchema extends BaseSchema', "<?php\nnamespace App\\Schemas;\n".substr($code, 6)));
@@ -274,6 +296,8 @@ it('says on hover whether a relation reaches one row or many, for both kinds, an
 
 it('offers after a quantifier only the relations that reach many rows', function () {
     expect(completionLabels('for documents { if can(view for any of their | }'))->toBe(['own_folders', 'tenant_documents'])
+        ->and(completionLabels("for documents { if can(view for all\n    of their | }"))->toBe(['own_folders', 'tenant_documents'])
+        ->and(completionLabels('for documents { if can(view for any their | }'))->toBe(['own_folders', 'tenant_documents'])
         ->and(completionLabels('for documents { if can(view for all of its | }'))->toBe([])
         ->and(completionLabels('for folders { if check(is_shared for all of its | }'))->toBe(['docs']);
 });
@@ -303,6 +327,42 @@ it('offers after a bare its or their every relation, writing any of before the h
         ->and($items[0]['additionalTextEdits'][0]['range'])->toBe($document->rangeOf($itsAt, $itsAt));
 });
 
+it('writes any of before the handle when a relation to many rows is chosen in rule text in PHP', function () {
+    [$code, $position] = positionOfBar(phpSchemaReturning('if can(view for their own| they can view'));
+    [$workspace, $document] = openInFixture('app/X.php', $code);
+    $items = array_column(Completion::at($workspace, $document, $position), null, 'label');
+    $theirAt = strpos($code, 'their');
+
+    expect($items['own_folders']['additionalTextEdits'])->toBe([[
+        'range' => $document->rangeOf($theirAt, $theirAt),
+        'newText' => 'any of ',
+    ]]);
+});
+
+it('fixes how a relation is quantified in rule text in PHP', function (string $rules, string $fixed) {
+    $code = phpSchemaReturning($rules);
+    [$workspace, $document] = openInFixture('app/X.php', $code);
+    $actions = CodeActions::for($workspace, $document, ['diagnostics' => Diagnostics::of($workspace, $document)]);
+
+    expect(appliedEdit($document, $actions[0]))->toBe(phpSchemaReturning($fixed));
+})->with([
+    'a relation to many rows' => ['if can(view for their own_folders) they can view', 'if can(view for any of their own_folders) they can view'],
+    'a relation to one row' => ['if can(view for all of its folder) they can view', 'if can(view for its folder) they can view'],
+]);
+
+it('marks a relation quantified wrongly in what a template or derived condition answers with', function () {
+    $code = "<?php\nnamespace App\\Schemas;\n\nuse Warrant\\Schema\\Conditions\\Derived\\DerivedCondition;\nuse Warrant\\Schema\\RuleTemplates\\RuleTemplate;\n\nclass DocumentSchema extends BaseSchema\n{\n    #[RuleTemplate]\n    public function viaFolders(): string\n    {\n        return 'if can(view for their own_folders) they can';\n    }\n\n    #[DerivedCondition]\n    public function folderShared(): string\n    {\n        return 'check(is_shared for all of its folder)';\n    }\n}\n";
+    [$workspace, $document] = openInFixture('app/X.php', $code);
+
+    expect(array_map(
+        static fn (array $diagnostic): array => [$diagnostic['code'], $diagnostic['range']['start']],
+        Diagnostics::of($workspace, $document),
+    ))->toBe([
+        ['unquantified-to-many-relation', ['line' => 11, 'character' => 38]],
+        ['quantified-to-one-relation', ['line' => 17, 'character' => 36]],
+    ]);
+});
+
 it('offers any of and all of for a relation to many rows written with no quantifier', function (string $source, string $handle) {
     [$workspace, $document] = openInFixture('rules.warrant', $source);
     $diagnostics = Diagnostics::of($workspace, $document);
@@ -323,6 +383,7 @@ it('offers any of and all of for a relation to many rows written with no quantif
     'its' => ['for folders { if can(view for its docs) they can view }', 'its docs'],
     'their' => ['for documents { if check(is_shared for their own_folders) they can view }', 'their own_folders'],
     'their over two lines' => ["for documents { if can(view for their\n    own_folders) they can view }", "their\n    own_folders"],
+    'a comment before the name' => ["for folders { if can(view for its # the folder's\n    docs) they can view }", "its # the folder's\n    docs"],
 ]);
 
 it('offers to drop a quantifier before a relation to one row', function (string $source, string $title, string $fixed) {
@@ -339,6 +400,7 @@ it('offers to drop a quantifier before a relation to one row', function (string 
     'any of its' => ['for documents { if can(view for any of its folder) they can view }', "Drop 'any of'", 'for documents { if can(view for its folder) they can view }'],
     'all of their' => ['for documents { if can(view for all of their home_folder) they can view }', "Drop 'all of'", 'for documents { if can(view for their home_folder) they can view }'],
     'over two lines' => ["for documents { if can(view for all\n    of its folder) they can view }", "Drop 'all of'", 'for documents { if can(view for its folder) they can view }'],
+    'a comment inside it' => ["for documents { if can(view for all # every one\n    of its folder) they can view }", "Drop 'all of'", 'for documents { if can(view for its folder) they can view }'],
 ]);
 
 it('reports a relation the schema does not declare, and offers the closest one', function () {

@@ -163,6 +163,42 @@ it('reads a user relation whose attribute is imported, under its own name or ano
         ->and($index->schema('documents')->userRelations['my_folders']->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema');
 });
 
+it('reads how many rows a relation reaches however its attribute is named', function (string $use, string $toMany, string $toOne) {
+    $path = fixtureRoot().'/app/Schemas/DocumentSchema.php';
+    $edited = str_replace(
+        [
+            'namespace App\\Schemas;',
+            "#[\\Warrant\\Schema\\Relations\\UserRelationToMany(FolderSchema::class, 'own_folders')]",
+            '#[\\Warrant\\Schema\\Relations\\UserRelationToOne(FolderSchema::class)]',
+        ],
+        ["namespace App\\Schemas;\n\n{$use}", "#[{$toMany}(FolderSchema::class, 'own_folders')]", "#[{$toOne}(FolderSchema::class)]"],
+        (string) file_get_contents($path),
+    );
+
+    $relations = (new StaticSchemaScanner(fixtureRoot(), ClassFileLocator::forProject(fixtureRoot()), [$path => $edited]))
+        ->scan()->schema('documents')->userRelations;
+
+    expect(array_map(static fn ($relation): bool => $relation->definition->isToMany, $relations))
+        ->toBe(['own_folders' => true, 'home_folder' => false]);
+})->with([
+    'aliased' => ['use Warrant\\Schema\\Relations\\UserRelationToMany as Many, Warrant\\Schema\\Relations\\UserRelationToOne as One;', 'Many', 'One'],
+    'imported in a group' => ['use Warrant\\Schema\\Relations\\{UserRelationToMany, UserRelationContext, UserRelationToOne};', 'UserRelationToMany', 'UserRelationToOne'],
+    'under an imported namespace' => ['use Warrant\\Schema\\Relations;', 'Relations\\UserRelationToMany', 'Relations\\UserRelationToOne'],
+]);
+
+it('reads no relation from the base attribute, which says neither one nor many', function () {
+    $path = fixtureRoot().'/app/Schemas/DocumentSchema.php';
+    $edited = str_replace(
+        "#[\\Warrant\\Schema\\Relations\\UserRelationToMany(FolderSchema::class, 'own_folders')]",
+        "#[\\Warrant\\Schema\\Relations\\UserRelation(FolderSchema::class, 'own_folders')]",
+        (string) file_get_contents($path),
+    );
+
+    $index = (new StaticSchemaScanner(fixtureRoot(), ClassFileLocator::forProject(fixtureRoot()), [$path => $edited]))->scan();
+
+    expect(array_keys($index->schema('documents')->userRelations))->toBe(['home_folder']);
+});
+
 it('reads a file open in the editor as the editor has it, in place of what is saved', function () {
     $path = fixtureRoot().'/app/Schemas/DocumentSchema.php';
     $edited = str_replace('function isOwner(', 'function isAuthor(', (string) file_get_contents($path));

@@ -311,6 +311,26 @@ it('holds the text a global schema answers with to how many rows its relations r
     );
 });
 
+it('reports how many rows a user relation reaches beside what is wrong with its target', function (string $source, array $expected) {
+    expect(uvDiagnostics($source))->toBe($expected);
+})->with([
+    'an unregistered target' => ['if can(view for all of their stray) they can view', [
+        [DiagnosticCode::QuantifiedToOneRelation, 'all of'],
+        [DiagnosticCode::RelationTargetUnregistered, 'stray'],
+    ]],
+    'a target with no rows' => ['if can(manage for any of their settings) they can view', [
+        [DiagnosticCode::QuantifiedToOneRelation, 'any of'],
+        [DiagnosticCode::RowTargetOnRowlessSchema, 'settings'],
+    ]],
+]);
+
+it('reports each user relation of a rule that is quantified wrongly', function () {
+    expect(uvDiagnostics('if can(view for their teams) and not check(is_archived for all of their home_team) they can view'))->toBe([
+        [DiagnosticCode::UnquantifiedToManyRelation, 'teams'],
+        [DiagnosticCode::QuantifiedToOneRelation, 'all of'],
+    ]);
+});
+
 it('holds a rule the builder makes to how many rows its relations reach', function () {
     $validate = static fn (WarrantRuleBuilder $rule) => validateRegistered(
         new RuleSetNode(nameNode('uv_docs'), [$rule->toRule()], SyntaxLocation::noProducer()),

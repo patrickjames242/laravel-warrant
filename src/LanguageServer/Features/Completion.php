@@ -173,8 +173,8 @@ final class Completion
                 => $this->constantsDeclaredBy($this->before[count($this->before) - 2]->lexeme),
             $p1 === TokenType::AS, $p1 === TokenType::DOT, $p1 === TokenType::BECAUSE, $p1 === TokenType::OTHERWISE => [],
             $p1 === TokenType::FOR => $this->afterFor(),
-            $p1 === TokenType::ITS => $this->rowRelations(quantified: $p2 === TokenType::OF),
-            $p1 === TokenType::THEIR => $this->userRelations(quantified: $p2 === TokenType::OF),
+            $p1 === TokenType::ITS => $this->rowRelations(quantified: $this->quantifiesHandle($p2)),
+            $p1 === TokenType::THEIR => $this->userRelations(quantified: $this->quantifiesHandle($p2)),
             $p1 === TokenType::ANY, $p1 === TokenType::ALL => [['of', self::KIND_KEYWORD, 'the rows the handle reaches', 'of ']],
             $p1 === TokenType::OF => $this->handleStart(rowsOnly: true),
             $p1 === TokenType::WITH => $this->contextKeys($this->handleSchema()),
@@ -212,6 +212,15 @@ final class Completion
             TokenType::COMMA => $this->depth(TokenType::LPAREN, TokenType::RPAREN) > 0,
             default => false,
         };
+    }
+
+    /**
+     * Whether the token before `its` or `their` writes a quantifier: `of`, or an
+     * `any` or `all` whose `of` is not written yet, which the parser assumes.
+     */
+    private function quantifiesHandle(?TokenType $beforeWord): bool
+    {
+        return in_array($beforeWord, [TokenType::OF, TokenType::ANY, TokenType::ALL], true);
     }
 
     /**
