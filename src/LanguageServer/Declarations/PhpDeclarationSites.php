@@ -189,9 +189,9 @@ final class PhpDeclarationSites
      * template's, row relation's or user relation's key, or an ability
      * constant's value. Null for any other string.
      *
-     * A key is an attribute's first argument, or its `key:`. A `#[RowRelation]`
-     * or `#[UserRelation]` names its schema first, so its key by position is the
-     * second argument, after the `::class`.
+     * A key is an attribute's first argument, or its `key:`. A relation attribute
+     * names its schema first, so its key by position is the second argument,
+     * after the `::class`.
      */
     private static function stringSite(string $text, int $start, int $end): ?PhpSite
     {
@@ -225,14 +225,14 @@ final class PhpDeclarationSites
     }
 
     /**
-     * The names $text may write a `#[RowRelation]` or `#[UserRelation]` by, as a
-     * pattern's alternatives: their own, and any alias a `use` gives either, in a
-     * `use` of one class, of several, or of a group in braces.
+     * The names $text may write a relation attribute by, as a pattern's
+     * alternatives: their own, and any alias a `use` gives one, in a `use` of one
+     * class, of several, or of a group in braces.
      */
     private static function relationAttributeNames(string $text): string
     {
-        $names = ['RowRelation', 'UserRelation'];
-        $attributes = ['warrant\\schema\\relations\\rowrelation', 'warrant\\schema\\relations\\userrelation'];
+        $names = ['RowRelationToOne', 'RowRelationToMany', 'UserRelationToOne', 'UserRelationToMany'];
+        $attributes = array_map(static fn (string $name): string => strtolower('warrant\\schema\\relations\\'.$name), $names);
 
         preg_match_all('/\buse\s+([^;{]*)(?:\{([^}]*)\})?\s*;/', $text, $statements, PREG_SET_ORDER);
 

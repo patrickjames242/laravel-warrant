@@ -124,11 +124,11 @@ question about one row into a question about the whole schema.
 ## Following a relation with `its`
 
 A schema declares how its rows reach another schema's with a
-[`#[RowRelation]`](/reference/attributes/#rowrelation) method, and rule text
-follows it by name:
+[`#[RowRelationToOne]` or `#[RowRelationToMany]`](/reference/attributes/#rowrelationtoone-and-rowrelationtomany)
+method, and rule text follows it by name:
 
 ```php
-#[RowRelation(FolderSchema::class)]
+#[RowRelationToOne(FolderSchema::class)]
 public function folder(RowRelationContext $c): Builder
 {
     return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
@@ -165,10 +165,11 @@ has one.
 
 `its` starts from the row the rule is about. `their` starts from the user being
 checked. A schema declares how the user reaches another schema's rows with a
-[`#[UserRelation]`](/reference/attributes/#userrelation) method:
+[`#[UserRelationToOne]` or `#[UserRelationToMany]`](/reference/attributes/#userrelationtoone-and-userrelationtomany)
+method:
 
 ```php
-#[UserRelation(TeamSchema::class)]
+#[UserRelationToOne(TeamSchema::class)]
 public function team(UserRelationContext $c): Builder
 {
     return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
@@ -192,7 +193,7 @@ once on a global schema:
 ```php
 final class TeamsSchema extends GlobalSchema
 {
-    #[UserRelation(TeamSchema::class)]
+    #[UserRelationToMany(TeamSchema::class)]
     public function managedTeams(UserRelationContext $c): Builder
     {
         return $c->relatedQuery->where($c->relatedColumn('manager_id'), $c->userColumn('id'));

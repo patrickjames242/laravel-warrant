@@ -135,7 +135,7 @@ final class LanguageRuleMessages
         return implode(' ', array_filter([
             $declared,
             self::didYouMean($written, $relations),
-            sprintf('A row relation is a #[RowRelation] method on %s.', $class),
+            sprintf('A row relation is a #[RowRelationToOne] or #[RowRelationToMany] method on %s.', $class),
         ]));
     }
 

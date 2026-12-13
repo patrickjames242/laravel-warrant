@@ -43,13 +43,13 @@ class DocumentSchema extends ModelSchema
         return "if not is_approved they cannot because 'Needs approval.'";
     }
 
-    #[RowRelation(FolderSchema::class)]
+    #[RowRelationToOne(FolderSchema::class)]
     public function folder(RowRelationContext $c): Builder
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
     }
 
-    #[UserRelation(TeamSchema::class)]
+    #[UserRelationToOne(TeamSchema::class)]
     public function team(UserRelationContext $c): Builder
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));

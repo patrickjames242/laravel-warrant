@@ -6,8 +6,8 @@ use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Constants\Constant;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\RuleTemplates\RuleTemplateContext;
 
@@ -70,7 +70,7 @@ final class PageSchema extends PageBase implements PageConstants
         return null;
     }
 
-    #[RowRelation(ShelfSchema::class)]
+    #[RowRelationToOne(ShelfSchema::class)]
     public function shelf(RowRelationContext $c): mixed
     {
         return $c->relatedQuery;
@@ -139,7 +139,7 @@ final class PageSchema extends PageBase implements PageConstants
         return 'if on_page they can';
     }
 
-    #[RowRelation(self::SHELF_SCHEMA, self::RELATION_KEY)]
+    #[RowRelationToOne(self::SHELF_SCHEMA, self::RELATION_KEY)]
     public function relationKeyedByConstant(RowRelationContext $c): mixed
     {
         return $c->relatedQuery;
@@ -151,7 +151,7 @@ final class PageSchema extends PageBase implements PageConstants
         return 'if on_page they can';
     }
 
-    #[RowRelation(ShelfSchema::class, 'rel_'.'by_expression')]
+    #[RowRelationToOne(ShelfSchema::class, 'rel_'.'by_expression')]
     public function relationKeyedByExpression(RowRelationContext $c): mixed
     {
         return $c->relatedQuery;
@@ -191,7 +191,7 @@ final class PageSchema extends PageBase implements PageConstants
         return null;
     }
 
-    #[RowRelation(schema: self::SHELF_SCHEMA, key: self::NAMED_RELATION_KEY)]
+    #[RowRelationToOne(schema: self::SHELF_SCHEMA, key: self::NAMED_RELATION_KEY)]
     public function relationByNamedArguments(RowRelationContext $c): mixed
     {
         return $c->relatedQuery;

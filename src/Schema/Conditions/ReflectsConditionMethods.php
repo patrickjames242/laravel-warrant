@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -135,7 +136,7 @@ trait ReflectsConditionMethods
 
         /* A condition answers about a row or a user; a relation names rows. A
            method wearing both attributes has no single meaning to pick. */
-        if ($method->getAttributes(RowRelation::class) !== []) {
+        if ($method->getAttributes(RowRelation::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
             throw new InvalidArgumentException(sprintf(
                 'Method [%s::%s] cannot be both a condition and a row relation.',
                 static::class,

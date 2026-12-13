@@ -3,8 +3,9 @@
 namespace Warrant\Schema\Relations;
 
 /**
- * A row relation a schema declares, as data: the name rule text uses for it, the
- * method that builds it, and the schema whose rows it reaches.
+ * A row relation a schema declares, as data: the name rule text uses for it,
+ * the method that builds it, the schema whose rows it reaches, and whether it
+ * may reach many of them, which rule text must then quantify.
  */
 final readonly class RowRelationDefinition
 {
@@ -15,6 +16,7 @@ final readonly class RowRelationDefinition
         public string $key,
         public string $methodName,
         public string $targetSchemaClass,
+        public bool $isToMany,
     ) {
     }
 }

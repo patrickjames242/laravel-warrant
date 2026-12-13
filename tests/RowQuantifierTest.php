@@ -20,8 +20,8 @@ use Warrant\Rules\RuleProviderContext;
 use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToMany;
 use Warrant\Schema\Types\Classes\ModelSchema;
 
 /*
@@ -388,7 +388,7 @@ class RqFolderSchema extends ModelSchema
         return $c->query->where($c->column('owner'), $c->user->role_id);
     }
 
-    #[RowRelation(RqDocSchema::class)]
+    #[RowRelationToMany(RqDocSchema::class)]
     public function documents(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('folder_id'), $c->ownColumn('id'));

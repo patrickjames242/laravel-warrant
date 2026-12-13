@@ -5,7 +5,7 @@ namespace Warrant\Schema\Relations;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
- * A schema whose rows reach other schemas' rows through `#[RowRelation]` methods.
+ * A schema whose rows reach other schemas' rows through its row relation methods.
  */
 interface IProvidesRowRelations
 {

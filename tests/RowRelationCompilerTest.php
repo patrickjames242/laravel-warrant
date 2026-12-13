@@ -19,8 +19,9 @@ use Warrant\Rules\RuleProviderContext;
 use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToMany;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\Types\Classes\ModelSchema;
 
 /*
@@ -369,7 +370,7 @@ class RhFolderSchema extends ModelSchema
         return $c->query->where($c->column('owner'), $c->user->role_id);
     }
 
-    #[RowRelation(RhDocSchema::class)]
+    #[RowRelationToMany(RhDocSchema::class)]
     public function documents(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('folder_id'), $c->ownColumn('id'));
@@ -392,13 +393,13 @@ class RhDocSchema extends ModelSchema
         return $c->query->where($c->column('owner'), $c->user->role_id);
     }
 
-    #[RowRelation(RhFolderSchema::class)]
+    #[RowRelationToOne(RhFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
     }
 
-    #[RowRelation(RhDocSchema::class)]
+    #[RowRelationToOne(RhDocSchema::class)]
     public function parent(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('parent_id'));
@@ -436,7 +437,7 @@ class RhLooseDocSchema extends ModelSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[RowRelation(RhFolderSchema::class)]
+    #[RowRelationToOne(RhFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
@@ -450,7 +451,7 @@ class RhJoiningDocSchema extends ModelSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[RowRelation(RhFolderSchema::class)]
+    #[RowRelationToOne(RhFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->join('rc_docs as joined', 'joined.folder_id', '=', $c->relatedColumn('id'));

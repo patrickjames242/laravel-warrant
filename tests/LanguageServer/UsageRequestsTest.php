@@ -333,7 +333,7 @@ it('renames a user relation named by its key from rule text: the key, and every 
         'range' => ['start' => ['line' => 0, 'character' => 38], 'end' => ['line' => 0, 'character' => 49]],
         'placeholder' => 'own_folders',
     ])->and(describeEdits(Rename::edits($workspace, $document, $position, 'my_folders', false)))->toBe([
-        'app/Schemas/DocumentSchema.php:91:67 my_folders',
+        'app/Schemas/DocumentSchema.php:91:73 my_folders',
         'open.warrant:0:38 my_folders',
     ]);
 });

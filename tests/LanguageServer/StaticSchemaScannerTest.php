@@ -92,6 +92,8 @@ it('reads user relations, on a schema and on a global schema, with a key given b
         ->and(array_keys($vocabulary->schema('documents')->rowRelations))->toBe(['folder'])
         ->and($own->definition->methodName)->toBe('createdFolders')
         ->and($own->definition->targetSchemaClass)->toBe('App\\Schemas\\FolderSchema')
+        ->and($own->definition->isToMany)->toBeTrue()
+        ->and($vocabulary->schema('documents')->rowRelations['folder']->definition->isToMany)->toBeFalse()
         ->and($own->description)->toBe('The folders the user created.')
         ->and($own->member)->toBe('createdFolders')
         ->and(array_keys($tenancy->userRelations))->toBe(['tenant_documents'])
@@ -150,8 +152,8 @@ it('merges the application\'s reading over the reading from source, keeping loca
 it('reads a user relation whose attribute is imported, under its own name or another, or keyed by name', function () {
     $path = fixtureRoot().'/app/Schemas/DocumentSchema.php';
     $edited = str_replace(
-        ['namespace App\\Schemas;', "#[\\Warrant\\Schema\\Relations\\UserRelation(FolderSchema::class, 'own_folders')]"],
-        ["namespace App\\Schemas;\n\nuse Warrant\\Schema\\Relations\\UserRelation as UR;", "#[UR(schema: FolderSchema::class, key: 'my_folders')]"],
+        ['namespace App\\Schemas;', "#[\\Warrant\\Schema\\Relations\\UserRelationToMany(FolderSchema::class, 'own_folders')]"],
+        ["namespace App\\Schemas;\n\nuse Warrant\\Schema\\Relations\\UserRelationToMany as UR;", "#[UR(schema: FolderSchema::class, key: 'my_folders')]"],
         (string) file_get_contents($path),
     );
 

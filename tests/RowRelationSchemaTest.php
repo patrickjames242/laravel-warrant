@@ -11,6 +11,8 @@ use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
 use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToMany;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
@@ -24,7 +26,7 @@ require_once __DIR__.'/Support/TestSupport.php';
 | Row relations: the schema side
 |--------------------------------------------------------------------------
 |
-| A #[RowRelation] method says how a row of its schema reaches rows of another.
+| A row relation method says how a row of its schema reaches rows of another.
 | These tests cover how a schema reads, refuses and invokes one, and how a
 | relation is looked up by name. Rule text cannot name a relation yet.
 |
@@ -57,6 +59,11 @@ it('holds a schema\'s row relations in its vocabulary', function () {
         ->and($vocabulary->rowRelation('missing'))->toBeNull();
 });
 
+it('reads how many rows a row relation reaches from the attribute that declares it', function () {
+    expect(Vocabulary::of(new RrDocSchema)->rowRelation('parent_folder')?->isToMany)->toBeFalse()
+        ->and(Vocabulary::of(new RrFolderSchema)->rowRelation('documents')?->isToMany)->toBeTrue();
+});
+
 // -- invoking a relation ------------------------------------------------------
 
 it('invokes a relation with both sides\' columns quoted, comparing as columns', function () {
@@ -87,7 +94,24 @@ it('refuses a relation that answers with anything but the query', function () {
 
 it('refuses a row relation on a schema with no rows', function () {
     expect(fn () => new RrRowlessSchema)
-        ->toThrow(InvalidArgumentException::class, 'Method [RrRowlessSchema::folder] is a #[RowRelation], but schema [RrRowlessSchema] has no rows.');
+        ->toThrow(InvalidArgumentException::class, 'Method [RrRowlessSchema::folder] is a #[RowRelationToOne], but schema [RrRowlessSchema] has no rows.');
+});
+
+it('refuses a method marked with the row relation base, which says neither one nor many', function () {
+    expect(fn () => (new RrBaseMarkedSchema)->rowRelations())
+        ->toThrow(InvalidArgumentException::class, 'Method [RrBaseMarkedSchema::folder] is marked #[RowRelation], which does not say how many rows it reaches; use #[RowRelationToOne] or #[RowRelationToMany].');
+});
+
+it('refuses a method marked as a row relation to one and to many', function () {
+    expect(fn () => (new RrOneAndManySchema)->rowRelations())
+        ->toThrow(InvalidArgumentException::class, 'Method [RrOneAndManySchema::folder] declares more than one row relation.');
+});
+
+it('refuses a row relation to many beside a condition or a template, as it does one to one', function () {
+    expect(fn () => new RrConditionAndManyRelationSchema)
+        ->toThrow(InvalidArgumentException::class, 'cannot be both a condition and a row relation')
+        ->and(fn () => new RrTemplateAndManyRelationSchema)
+        ->toThrow(InvalidArgumentException::class, 'cannot be both a row relation and a rule template');
 });
 
 it('refuses a row relation that takes more than its context', function () {
@@ -136,8 +160,8 @@ it('refuses a row relation named by a word rule text reads as a keyword or a lit
 ]);
 
 it('refuses an empty row relation key', function () {
-    expect(fn () => new RowRelation(RrFolderSchema::class, ''))
-        ->toThrow(InvalidArgumentException::class, 'RowRelation key cannot be empty.');
+    expect(fn () => new RowRelationToMany(RrFolderSchema::class, ''))
+        ->toThrow(InvalidArgumentException::class, '#[RowRelationToMany] key cannot be empty.');
 });
 
 // -- looking a relation up by name --------------------------------------------
@@ -193,6 +217,59 @@ class RrFolderSchema extends ModelSchema
 
     #[Ability]
     public const VIEW = 'view';
+
+    #[RowRelationToMany(RrDocSchema::class)]
+    public function documents(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery->where($c->relatedColumn('folder_id'), $c->ownColumn('id'));
+    }
+}
+
+class RrBaseMarkedSchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RowRelation(RrFolderSchema::class)]
+    public function folder(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class RrOneAndManySchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RowRelationToOne(RrFolderSchema::class)]
+    #[RowRelationToMany(RrFolderSchema::class)]
+    public function folder(RowRelationContext $c): BuilderContract
+    {
+        return $c->relatedQuery;
+    }
+}
+
+class RrConditionAndManyRelationSchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RowCondition]
+    #[RowRelationToMany(RrFolderSchema::class)]
+    public function folder(RowConditionContext $c): BuilderContract
+    {
+        return $c->query;
+    }
+}
+
+class RrTemplateAndManyRelationSchema extends ModelSchema
+{
+    public const model = RrDoc::class;
+
+    #[RuleTemplate]
+    #[RowRelationToMany(RrFolderSchema::class)]
+    public function folder(): string
+    {
+        return 'they can view';
+    }
 }
 
 class RrDocSchema extends ModelSchema
@@ -202,13 +279,13 @@ class RrDocSchema extends ModelSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function parentFolder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
     }
 
-    #[RowRelation(RrFolderSchema::class, key: 'uploader')]
+    #[RowRelationToOne(RrFolderSchema::class, key: 'uploader')]
     public function uploadedBy(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('owner_id'), $c->ownColumn('uploader_id'));
@@ -219,7 +296,7 @@ class RrBoolAnswerSchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowRelationContext $c): bool
     {
         return true;
@@ -231,7 +308,7 @@ class RrRowlessSchema extends RowlessSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
@@ -242,7 +319,7 @@ class RrExtraParameterSchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowRelationContext $c, string $type): BuilderContract
     {
         return $c->relatedQuery;
@@ -253,7 +330,7 @@ class RrWrongContextSchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowConditionContext $c): BuilderContract
     {
         return $c->query;
@@ -264,13 +341,13 @@ class RrDuplicateSchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }
 
-    #[RowRelation(RrFolderSchema::class, key: 'folder')]
+    #[RowRelationToOne(RrFolderSchema::class, key: 'folder')]
     public function containingFolder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
@@ -287,7 +364,7 @@ class RrNamedLikeAConditionSchema extends ModelSchema
         return $c->query->whereNotNull($c->column('folder_id'));
     }
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
@@ -299,7 +376,7 @@ class RrConditionAndRelationSchema extends ModelSchema
     public const model = RrDoc::class;
 
     #[RowCondition]
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(RowConditionContext $c): BuilderContract
     {
         return $c->query;
@@ -311,7 +388,7 @@ class RrTemplateAndRelationSchema extends ModelSchema
     public const model = RrDoc::class;
 
     #[RuleTemplate]
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function folder(): string
     {
         return 'they can view';
@@ -322,7 +399,7 @@ class RrRelationOnMatchKeySchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function matchKey(RowConditionContext $c, mixed $key): ?BuilderContract
     {
         return $c->query->where($c->column('id'), '=', $key);
@@ -333,7 +410,7 @@ class RrKeyedItsSchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class, key: 'its')]
+    #[RowRelationToOne(RrFolderSchema::class, key: 'its')]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
@@ -344,7 +421,7 @@ class RrMethodNamedOfSchema extends ModelSchema
 {
     public const model = RrDoc::class;
 
-    #[RowRelation(RrFolderSchema::class)]
+    #[RowRelationToOne(RrFolderSchema::class)]
     public function of(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;

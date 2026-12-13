@@ -176,25 +176,30 @@ public function frozen(RuleTemplateContext $context): string { /* ... */ }
 A method cannot be both a condition and a template. Both attributes on one method is
 rejected when the schema is read.
 
-## `#[RowRelation]`
+## `#[RowRelationToOne]` and `#[RowRelationToMany]`
 
-Marks a public method as a row relation: how a row of this schema reaches rows of
+Mark a public method as a row relation: how a row of this schema reaches rows of
 another. Rule text follows it by name after `its`, as in
 `can(view for its folder)`. The name is the method name snake-cased, overridable
 with `key`.
 
+Which of the two attributes you use says how many rows the relation reaches for
+each row of this schema: `#[RowRelationToOne]` for at most one, as a document's
+folder, and `#[RowRelationToMany]` for any number, as a folder's documents. There
+is no attribute that leaves it unsaid.
+
 ```php
 use Illuminate\Contracts\Database\Query\Builder;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToOne;
 
-#[RowRelation(FolderSchema::class)]
+#[RowRelationToOne(FolderSchema::class)]
 public function folder(RowRelationContext $c): Builder
 {
     return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
 }
 
-#[RowRelation(FolderSchema::class, key: 'parent_folder')]
+#[RowRelationToOne(FolderSchema::class, key: 'parent_folder')]
 public function folder(RowRelationContext $c): Builder { /* ... */ }
 ```
 
@@ -230,7 +235,7 @@ the model would otherwise add.
 A to-one relation, a document's folder:
 
 ```php
-#[RowRelation(FolderSchema::class)]
+#[RowRelationToOne(FolderSchema::class)]
 public function folder(RowRelationContext $c): Builder
 {
     return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
@@ -240,7 +245,7 @@ public function folder(RowRelationContext $c): Builder
 A to-many relation, a folder's documents:
 
 ```php
-#[RowRelation(DocumentSchema::class)]
+#[RowRelationToMany(DocumentSchema::class)]
 public function documents(RowRelationContext $c): Builder
 {
     return $c->relatedQuery->where($c->relatedColumn('folder_id'), $c->ownColumn('id'));
@@ -250,7 +255,7 @@ public function documents(RowRelationContext $c): Builder
 A relation through a pivot table, a document's editors:
 
 ```php
-#[RowRelation(UserSchema::class)]
+#[RowRelationToMany(UserSchema::class)]
 public function editors(RowRelationContext $c): Builder
 {
     return $c->relatedQuery->whereExists(fn ($pivot) => $pivot
@@ -260,29 +265,33 @@ public function editors(RowRelationContext $c): Builder
 }
 ```
 
-A relation may reach any number of rows. `its documents` passes when **any** of
-them passes, and `all of its documents` when there is at least one and every one
+A to-many relation may reach any number of rows. `its documents` passes when
+**any** of them passes, and `all of its documents` when there is at least one and every one
 passes. See [following a relation](/rules/references/#following-a-relation-with-its).
 
-## `#[UserRelation]`
+## `#[UserRelationToOne]` and `#[UserRelationToMany]`
 
-Marks a public method as a user relation: how the user being checked reaches
+Mark a public method as a user relation: how the user being checked reaches
 rows of another schema. Rule text follows it by name after `their`, as in
 `can(view for their team)`. The name is the method name snake-cased, overridable
 with `key`.
 
+Which of the two attributes you use says how many rows the relation reaches for
+the user: `#[UserRelationToOne]` for at most one, as the user's home team, and
+`#[UserRelationToMany]` for any number, as the teams the user belongs to.
+
 ```php
 use Illuminate\Contracts\Database\Query\Builder;
-use Warrant\Schema\Relations\UserRelation;
 use Warrant\Schema\Relations\UserRelationContext;
+use Warrant\Schema\Relations\UserRelationToOne;
 
-#[UserRelation(TeamSchema::class)]
+#[UserRelationToOne(TeamSchema::class)]
 public function team(UserRelationContext $c): Builder
 {
     return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
 }
 
-#[UserRelation(TeamSchema::class, key: 'home_team')]
+#[UserRelationToOne(TeamSchema::class, key: 'home_team')]
 public function team(UserRelationContext $c): Builder { /* ... */ }
 ```
 
@@ -318,7 +327,7 @@ global scopes.
 A relation through a pivot table, the teams the user belongs to:
 
 ```php
-#[UserRelation(TeamSchema::class)]
+#[UserRelationToMany(TeamSchema::class)]
 public function teams(UserRelationContext $c): Builder
 {
     return $c->relatedQuery->whereExists(fn ($pivot) => $pivot

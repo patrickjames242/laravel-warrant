@@ -9,7 +9,7 @@ use Illuminate\Database\Query\Grammars\Grammar;
 use Warrant\Support\StringableExpression;
 
 /**
- * What a `#[RowRelation]` method is handed: the related schema's rows, to narrow
+ * What a row relation method is handed: the related schema's rows, to narrow
  * to the ones related to this schema's row, and a way to name a column on either
  * side.
  *

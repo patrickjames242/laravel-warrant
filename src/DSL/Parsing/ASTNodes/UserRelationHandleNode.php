@@ -5,11 +5,11 @@ namespace Warrant\DSL\Parsing\ASTNodes;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 
 /**
- * A handle that follows a user relation: `their <relation>`. The relation is a
- * `#[UserRelation]` the text can see, and the rows it reaches are those related
- * to the user the check is for, so the handle always selects rows, whether or
- * not the rule is about a row. A relation may reach many, so the handle may be
- * written after a quantifier, as `all of their <relation>`.
+ * A handle that follows a user relation: `their <relation>`. The relation is one
+ * the text can see, and the rows it reaches are those related to the user the
+ * check is for, so the handle always selects rows, whether or not the rule is
+ * about a row. A relation may reach many, so the handle may be written after a
+ * quantifier, as `all of their <relation>`.
  */
 final readonly class UserRelationHandleNode implements IHandleNode
 {

@@ -60,6 +60,7 @@ it('describes the row relations of a running schema, and reads them back', funct
             'method' => 'folder',
             'member' => 'folder',
             'schema' => ArsFolderSchema::class,
+            'toMany' => false,
             'description' => 'The folder the document is in.',
         ]);
 
@@ -70,6 +71,7 @@ it('describes the row relations of a running schema, and reads them back', funct
 
     expect($index->constructs()->rowRelation('container', 'ars_docs')?->targetKey)->toBe('ars_folders')
         ->and($index->schema('ars_docs')->rowRelations['container']->member)->toBe('folder')
+        ->and($index->schema('ars_docs')->rowRelations['container']->definition->isToMany)->toBeFalse()
         ->and($index->schema('ars_folders')->rowRelations)->toBe([]);
 });
 
@@ -83,6 +85,7 @@ it('describes the user relations of a running schema without rows, and reads the
             'method' => 'ownedFolders',
             'member' => 'ownedFolders',
             'schema' => ArsFolderSchema::class,
+            'toMany' => true,
             'description' => 'The folders the user owns.',
         ]);
 
@@ -93,6 +96,7 @@ it('describes the user relations of a running schema without rows, and reads the
 
     expect($index->constructs()->userRelation('own_folders', new Warrant\DSL\Resolution\KeyedSchemaId('ars_settings'))?->targetKey)->toBe('ars_folders')
         ->and($index->schema('ars_settings')->userRelations['own_folders']->member)->toBe('ownedFolders')
+        ->and($index->schema('ars_settings')->userRelations['own_folders']->definition->isToMany)->toBeTrue()
         ->and($index->schema('ars_folders')->userRelations)->toBe([]);
 });
 
@@ -163,7 +167,7 @@ class ArsDocSchema extends Warrant\Schema\Types\Classes\ModelSchema
     /**
      * The folder the document is in.
      */
-    #[Warrant\Schema\Relations\RowRelation(ArsFolderSchema::class, key: 'container')]
+    #[Warrant\Schema\Relations\RowRelationToOne(ArsFolderSchema::class, key: 'container')]
     public function folder(Warrant\Schema\Relations\RowRelationContext $c): Illuminate\Contracts\Database\Query\Builder
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
@@ -175,7 +179,7 @@ class ArsSettingsSchema extends Warrant\Schema\Types\Classes\RowlessSchema
     /**
      * The folders the user owns.
      */
-    #[Warrant\Schema\Relations\UserRelation(ArsFolderSchema::class, key: 'own_folders')]
+    #[Warrant\Schema\Relations\UserRelationToMany(ArsFolderSchema::class, key: 'own_folders')]
     public function ownedFolders(Warrant\Schema\Relations\UserRelationContext $c): Illuminate\Contracts\Database\Query\Builder
     {
         return $c->relatedQuery->where($c->relatedColumn('owner_id'), $c->userColumn('id'));

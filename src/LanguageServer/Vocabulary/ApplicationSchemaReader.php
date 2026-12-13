@@ -181,6 +181,7 @@ final class ApplicationSchemaReader
                 $item['name'],
                 $item['method'],
                 $item['schema'],
+                (bool) $item['toMany'],
             )),
             $declarations('constants', static fn (array $item): ConstantDefinition => new ConstantDefinition(
                 $item['name'],
@@ -191,6 +192,7 @@ final class ApplicationSchemaReader
                 $item['name'],
                 $item['method'],
                 $item['schema'],
+                (bool) $item['toMany'],
             )),
         );
     }
@@ -254,6 +256,7 @@ final class ApplicationSchemaReader
                     'method' => $relation->methodName,
                     'member' => $relation->methodName,
                     'schema' => $relation->targetSchemaClass,
+                    'toMany' => $relation->isToMany,
                     ...self::methodLocation($class, $relation->methodName, 1),
                 ],
                 $schema instanceof IProvidesRowRelations ? $schema->rowRelations() : [],
@@ -274,6 +277,7 @@ final class ApplicationSchemaReader
                     'method' => $relation->methodName,
                     'member' => $relation->methodName,
                     'schema' => $relation->targetSchemaClass,
+                    'toMany' => $relation->isToMany,
                     ...self::methodLocation($class, $relation->methodName, 1),
                 ],
                 $schema->userRelations(),

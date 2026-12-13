@@ -24,7 +24,7 @@ final class FolderSchema extends BaseSchema
         return null;
     }
 
-    #[\Warrant\Schema\Relations\RowRelation(DocumentSchema::class, 'docs')]
+    #[\Warrant\Schema\Relations\RowRelationToMany(DocumentSchema::class, 'docs')]
     public function documents(\Warrant\Schema\Relations\RowRelationContext $c): mixed
     {
         return $c->relatedQuery;
@@ -33,7 +33,7 @@ final class FolderSchema extends BaseSchema
     /**
      * The documents the user wrote, named like the folder's own.
      */
-    #[\Warrant\Schema\Relations\UserRelation(DocumentSchema::class, 'docs')]
+    #[\Warrant\Schema\Relations\UserRelationToMany(DocumentSchema::class, 'docs')]
     public function writtenDocuments(\Warrant\Schema\Relations\UserRelationContext $c): mixed
     {
         return $c->relatedQuery;

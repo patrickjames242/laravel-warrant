@@ -219,9 +219,9 @@ Caught when the rule set is validated or compiled:
   nothing at check time, such as an absent `@context`, is unanswerable rather than
   rejected.
 - `as <alias>` needs a row to name.
-- `its <relation>` must name a `#[RowRelation]` of the schema the rule is for,
+- `its <relation>` must name a row relation of the schema the rule is for,
   and the relation must reach a registered schema with rows.
-- `their <relation>` must name a `#[UserRelation]` of the schema the text was
+- `their <relation>` must name a user relation of the schema the text was
   written for or of a global schema, and the relation must reach a registered
   schema with rows. Text a global schema answers with finds it among the global
   schemas alone.

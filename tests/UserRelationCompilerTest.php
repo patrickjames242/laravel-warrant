@@ -24,8 +24,9 @@ use Warrant\Schema\Conditions\Global\GlobalCondition;
 use Warrant\Schema\Conditions\Global\GlobalConditionContext;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\UserRelation;
 use Warrant\Schema\Relations\UserRelationContext;
+use Warrant\Schema\Relations\UserRelationToMany;
+use Warrant\Schema\Relations\UserRelationToOne;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
@@ -626,7 +627,7 @@ class UrcTeamSchema extends ModelSchema
     }
 
     /** Reaches teams' own table, from a team's rules. */
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToOne(UrcTeamSchema::class)]
     public function myTeam(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
@@ -643,33 +644,33 @@ class UrcDocSchema extends ModelSchema
     #[Ability]
     public const EDIT = 'edit';
 
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToOne(UrcTeamSchema::class)]
     public function homeTeam(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
     }
 
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToMany(UrcTeamSchema::class)]
     public function everything(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }
 
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToOne(UrcTeamSchema::class)]
     public function joined(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->join('urc_users', 'urc_users.team_id', '=', 'urc_teams.id')->where($c->relatedColumn('id'), 1);
     }
 
     /** The teams numbered above the `min` the reference's context gives. */
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToMany(UrcTeamSchema::class)]
     public function teamsAbove(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), '>', $c->context['min']);
     }
 
     /** Named like the global's crew, which reaches users. */
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToOne(UrcTeamSchema::class)]
     public function crew(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
@@ -688,13 +689,13 @@ class UrcSettingsSchema extends RowlessSchema
     #[Ability]
     public const MANAGE = 'manage';
 
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToOne(UrcTeamSchema::class)]
     public function homeTeam(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
     }
 
-    #[UserRelation(UrcUserSchema::class)]
+    #[UserRelationToMany(UrcUserSchema::class)]
     public function teammates(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));
@@ -703,7 +704,7 @@ class UrcSettingsSchema extends RowlessSchema
 
 class UrcGlobalSchema extends GlobalSchema
 {
-    #[UserRelation(UrcTeamSchema::class)]
+    #[UserRelationToMany(UrcTeamSchema::class)]
     public function managedTeams(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('manager_id'), $c->userColumn('id'));
@@ -716,20 +717,20 @@ class UrcGlobalSchema extends GlobalSchema
     }
 
     /** The users on the user's own team, the user included. */
-    #[UserRelation(UrcUserSchema::class)]
+    #[UserRelationToMany(UrcUserSchema::class)]
     public function coworkers(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));
     }
 
-    #[UserRelation(UrcDocSchema::class)]
+    #[UserRelationToMany(UrcDocSchema::class)]
     public function globalDocs(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), '>', 0);
     }
 
     /** Named like the docs schema's relation, which is the user's own team. */
-    #[UserRelation(UrcTeamSchema::class, key: 'home_team')]
+    #[UserRelationToMany(UrcTeamSchema::class, key: 'home_team')]
     public function teamsManaged(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('manager_id'), $c->userColumn('id'));
@@ -766,7 +767,7 @@ class UrcGlobalSchema extends GlobalSchema
     }
 
     /** Named like the docs schema's crew, which reaches teams. */
-    #[UserRelation(UrcUserSchema::class, key: 'crew')]
+    #[UserRelationToMany(UrcUserSchema::class, key: 'crew')]
     public function usersOnMyTeam(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));

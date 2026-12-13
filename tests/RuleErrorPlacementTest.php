@@ -5,10 +5,10 @@ require_once __DIR__.'/Fixtures/RuleErrors/elsewhere.php';
 
 use Illuminate\Contracts\Database\Query\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Model;
+use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Parsing\BoundSyntax;
 use Warrant\DSL\Parsing\Positions\RuleTextExcerpt;
 use Warrant\DSL\Parsing\SyntaxSource;
-use Warrant\DSL\Parsing\ASTNodes\WarrantSyntax;
 use Warrant\DSL\Validation\RuleValidationException;
 use Warrant\Facades\Warrant;
 use Warrant\HasWarrantSchema;
@@ -18,8 +18,8 @@ use Warrant\Schema\Conditions\Global\GlobalCondition;
 use Warrant\Schema\Conditions\Global\GlobalConditionContext;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
 
@@ -167,7 +167,7 @@ it('lists the row relations a schema declares, and the closest, for one it does 
     }
 
     expect($error->reason)->toBe('Schema [re_docs] declares no row relation [foldr].')
-        ->and($error->hint)->toBe('Schema [re_docs] declares the row relations [folder] and [owner]. Did you mean [folder]? A row relation is a #[RowRelation] method on ReDocSchema.');
+        ->and($error->hint)->toBe('Schema [re_docs] declares the row relations [folder] and [owner]. Did you mean [folder]? A row relation is a #[RowRelationToOne] or #[RowRelationToMany] method on ReDocSchema.');
 });
 
 it('names the closest schema for one that is not registered', function () {
@@ -280,13 +280,13 @@ class ReDocSchema extends ModelSchema
         return $c->query->where($c->column('owner'), $c->user->role_id);
     }
 
-    #[RowRelation(ReFolderSchema::class)]
+    #[RowRelationToOne(ReFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
     }
 
-    #[RowRelation(ReDocSchema::class)]
+    #[RowRelationToOne(ReDocSchema::class)]
     public function owner(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('owner_id'));

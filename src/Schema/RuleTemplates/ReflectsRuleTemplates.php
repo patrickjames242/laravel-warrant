@@ -4,6 +4,7 @@ namespace Warrant\Schema\RuleTemplates;
 
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -116,7 +117,7 @@ trait ReflectsRuleTemplates
             ));
         }
 
-        if ($method->getAttributes(RowRelation::class) !== []) {
+        if ($method->getAttributes(RowRelation::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
             throw new InvalidArgumentException(sprintf(
                 'Method [%s::%s] cannot be both a row relation and a rule template.',
                 static::class,

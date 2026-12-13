@@ -80,7 +80,7 @@ class DocumentSchema extends BaseSchema
     /**
      * The folder the document is filed in.
      */
-    #[\Warrant\Schema\Relations\RowRelation(FolderSchema::class)]
+    #[\Warrant\Schema\Relations\RowRelationToOne(FolderSchema::class)]
     public function folder(\Warrant\Schema\Relations\RowRelationContext $c): mixed
     {
         return $c->relatedQuery;
@@ -89,7 +89,7 @@ class DocumentSchema extends BaseSchema
     /**
      * The folders the user created.
      */
-    #[\Warrant\Schema\Relations\UserRelation(FolderSchema::class, 'own_folders')]
+    #[\Warrant\Schema\Relations\UserRelationToMany(FolderSchema::class, 'own_folders')]
     public function createdFolders(\Warrant\Schema\Relations\UserRelationContext $c): mixed
     {
         return $c->relatedQuery;

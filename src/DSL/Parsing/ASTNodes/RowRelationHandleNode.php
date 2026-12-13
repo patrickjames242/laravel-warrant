@@ -5,9 +5,9 @@ namespace Warrant\DSL\Parsing\ASTNodes;
 use Warrant\DSL\Parsing\Positions\SyntaxLocation;
 
 /**
- * A handle that follows a row relation: `its <relation>`. The relation is a
- * `#[RowRelation]` of the schema the rule is for, and the rows it reaches are
- * those related to the row the rule is about, so the handle always selects rows.
+ * A handle that follows a row relation: `its <relation>`. The relation is one
+ * the schema the rule is for declares, and the rows it reaches are those related
+ * to the row the rule is about, so the handle always selects rows.
  * A relation may reach many, so the handle may be written after a quantifier, as
  * `all of its <relation>`.
  */

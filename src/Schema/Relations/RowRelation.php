@@ -2,23 +2,19 @@
 
 namespace Warrant\Schema\Relations;
 
-use Attribute;
 use InvalidArgumentException;
 
 /**
- * Declares a method as a row relation: how a row of this schema reaches rows of
+ * What every row relation attribute is: how a row of this schema reaches rows of
  * another. Rule text follows it by name, as in `can(view for its folder)`.
  *
- * ```php
- * #[RowRelation(FolderSchema::class)]
- * public function folder(RowRelationContext $c): Builder
- * {
- *     return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
- * }
- * ```
+ * A relation says how many rows it reaches by which attribute declares it,
+ * {@see RowRelationToOne} or {@see RowRelationToMany}, because rule text must
+ * say `any of` or `all of` before one that reaches many and must not before one
+ * that reaches one. This class only holds what the two share, and is never
+ * written as an attribute itself.
  */
-#[Attribute(Attribute::TARGET_METHOD)]
-final class RowRelation
+abstract class RowRelation
 {
     /**
      * @param class-string $schema The row schema whose rows the relation reaches.
@@ -28,7 +24,7 @@ final class RowRelation
     public function __construct(public string $schema, public ?string $key = null)
     {
         if ($this->key === '') {
-            throw new InvalidArgumentException('RowRelation key cannot be empty.');
+            throw new InvalidArgumentException(sprintf('#[%s] key cannot be empty.', class_basename(static::class)));
         }
     }
 }

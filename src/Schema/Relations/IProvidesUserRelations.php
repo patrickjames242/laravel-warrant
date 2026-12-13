@@ -5,8 +5,8 @@ namespace Warrant\Schema\Relations;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
- * A schema whose `#[UserRelation]` methods reach other schemas' rows from the
- * user a check is for.
+ * A schema whose user relation methods reach other schemas' rows from the user a
+ * check is for.
  */
 interface IProvidesUserRelations
 {

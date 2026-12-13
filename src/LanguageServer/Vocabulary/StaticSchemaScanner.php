@@ -21,10 +21,12 @@ use Warrant\Schema\Constants\Constant;
 use Warrant\Schema\Constants\ConstantDefinition;
 use Warrant\Schema\Constants\ConstantName;
 use Warrant\Schema\Context\RequiredContext;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationDefinition;
-use Warrant\Schema\Relations\UserRelation;
+use Warrant\Schema\Relations\RowRelationToMany;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\Relations\UserRelationDefinition;
+use Warrant\Schema\Relations\UserRelationToMany;
+use Warrant\Schema\Relations\UserRelationToOne;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\RuleTemplates\RuleTemplateContext;
 use Warrant\Schema\RuleTemplates\RuleTemplateDefinition;
@@ -296,8 +298,8 @@ final class StaticSchemaScanner
                 continue;
             }
 
-            $rowRelation = $method->attribute([RowRelation::class]);
-            $userRelation = $rowRelation === null ? $method->attribute([UserRelation::class]) : null;
+            $rowRelation = $method->attribute([RowRelationToOne::class, RowRelationToMany::class]);
+            $userRelation = $rowRelation === null ? $method->attribute([UserRelationToOne::class, UserRelationToMany::class]) : null;
             $relation = $rowRelation ?? $userRelation;
             $target = $relation === null ? null : $this->argumentOf($owner, $relation, 'schema', 0);
 
@@ -313,8 +315,8 @@ final class StaticSchemaScanner
                 $declaration = new Declaration(
                     $relationKey,
                     $rowRelation !== null
-                        ? new RowRelationDefinition($relationKey, $method->name, $target)
-                        : new UserRelationDefinition($relationKey, $method->name, $target),
+                        ? new RowRelationDefinition($relationKey, $method->name, $target, $rowRelation->name === RowRelationToMany::class)
+                        : new UserRelationDefinition($relationKey, $method->name, $target, $relation->name === UserRelationToMany::class),
                     $owner->file,
                     $method->line,
                     self::summary($method->docComment),

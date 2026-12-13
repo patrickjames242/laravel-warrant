@@ -43,7 +43,7 @@ final class TenancySchema extends GlobalSchema
     /**
      * The documents of the user's tenant.
      */
-    #[\Warrant\Schema\Relations\UserRelation(DocumentSchema::class)]
+    #[\Warrant\Schema\Relations\UserRelationToMany(DocumentSchema::class)]
     public function tenantDocuments(\Warrant\Schema\Relations\UserRelationContext $c): mixed
     {
         return $c->relatedQuery;

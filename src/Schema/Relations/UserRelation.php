@@ -2,26 +2,23 @@
 
 namespace Warrant\Schema\Relations;
 
-use Attribute;
 use InvalidArgumentException;
 
 /**
- * Declares a method as a user relation: how the user a check is for reaches rows
- * of another schema. Rule text follows it by name, as in `can(edit for their role)`.
+ * What every user relation attribute is: how the user a check is for reaches
+ * rows of another schema. Rule text follows it by name, as in
+ * `can(edit for their role)`.
  *
- * ```php
- * #[UserRelation(RoleSchema::class)]
- * public function role(UserRelationContext $c): Builder
- * {
- *     return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('role_id'));
- * }
- * ```
+ * A relation says how many rows it reaches by which attribute declares it,
+ * {@see UserRelationToOne} or {@see UserRelationToMany}, because rule text must
+ * say `any of` or `all of` before one that reaches many and must not before one
+ * that reaches one. This class only holds what the two share, and is never
+ * written as an attribute itself.
  *
  * A user relation starts from the user, not from a row, so any schema may
  * declare one, a global schema included.
  */
-#[Attribute(Attribute::TARGET_METHOD)]
-final class UserRelation
+abstract class UserRelation
 {
     /**
      * @param class-string $schema The row schema whose rows the relation reaches.
@@ -31,7 +28,7 @@ final class UserRelation
     public function __construct(public string $schema, public ?string $key = null)
     {
         if ($this->key === '') {
-            throw new InvalidArgumentException('UserRelation key cannot be empty.');
+            throw new InvalidArgumentException(sprintf('#[%s] key cannot be empty.', class_basename(static::class)));
         }
     }
 }

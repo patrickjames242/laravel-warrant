@@ -22,8 +22,8 @@ use Warrant\Schema\Conditions\Global\GlobalCondition;
 use Warrant\Schema\Conditions\Global\GlobalConditionContext;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\QuerySchema;
@@ -161,7 +161,7 @@ class UfxDocumentSchema extends ModelSchema
         return WarrantSyntax::parse('owned_by_user or in_users_team')->validateWithoutSchemas()->conditionExpression();
     }
 
-    #[RowRelation(UfxUserSchema::class)]
+    #[RowRelationToOne(UfxUserSchema::class)]
     public function owner(RowRelationContext $c): BuilderContract
     {
         self::$relationUsersSeen[] = $c->user;

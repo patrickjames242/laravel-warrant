@@ -5,6 +5,7 @@ namespace Warrant\Schema\Rows;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
+use ReflectionAttribute;
 use ReflectionMethod;
 use ReflectionNamedType;
 use Warrant\Schema\Conditions\ConditionDefinition;
@@ -90,7 +91,7 @@ trait ReflectsRowMatcher
         $method = new ReflectionMethod(static::class, 'matchKey');
 
         foreach ([RowCondition::class, GlobalCondition::class, DerivedCondition::class, RuleTemplate::class, RowRelation::class, UserRelation::class] as $attribute) {
-            if ($method->getAttributes($attribute) !== []) {
+            if ($method->getAttributes($attribute, ReflectionAttribute::IS_INSTANCEOF) !== []) {
                 throw new InvalidArgumentException(sprintf(
                     'Schema [%s] declares a vocabulary attribute on matchKey(), which finds the schema\'s rows '
                         .'and is not part of its rule vocabulary; remove the attribute, or move the logic to a '

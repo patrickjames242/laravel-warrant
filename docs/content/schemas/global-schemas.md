@@ -13,7 +13,7 @@ schema's rules want to ask, and copying the condition into each schema means
 keeping every copy the same.
 
 A global schema declares them once. Its global conditions, derived conditions,
-rule templates and [user relations](/reference/attributes/#userrelation) may be
+rule templates and [user relations](/reference/attributes/#userrelationtoone-and-userrelationtomany) may be
 used by name in any schema's rules, as if that schema declared them.
 
 ```php

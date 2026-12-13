@@ -37,13 +37,13 @@ class DocumentSchema extends BaseSchema
         return '';
     }
 
-    #[RowRelation(FolderSchema::class, 'parent_folder')]
+    #[RowRelationToOne(FolderSchema::class, 'parent_folder')]
     public function folder(): mixed
     {
         return FolderSchema::class;
     }
 
-    #[UserRelation(FolderSchema::class, 'own_folders')]
+    #[UserRelationToMany(FolderSchema::class, 'own_folders')]
     public function createdFolders(): mixed
     {
         return FolderSchema::class;
@@ -176,7 +176,7 @@ it('finds where a declaration\'s name is written: its key when an attribute give
 });
 
 it('reads a relation\'s key given second to its attribute imported under another name, or written across lines', function () {
-    $aliased = "<?php\nuse Warrant\\Schema\\Relations\\UserRelation as UR;\nuse Warrant\\Schema\\Relations\\RowRelation as RR;\n\nclass S {\n    #[UR(T::class, 'my_tags')]\n    public function tags() {}\n\n    #[RR(T::class, 'parent_tag')]\n    public function parent() {}\n\n    #[UserRelation(\n        T::class,\n        'other_tags'\n    )]\n    public function others() {}\n}";
+    $aliased = "<?php\nuse Warrant\\Schema\\Relations\\UserRelationToMany as UR;\nuse Warrant\\Schema\\Relations\\RowRelationToOne as RR;\n\nclass S {\n    #[UR(T::class, 'my_tags')]\n    public function tags() {}\n\n    #[RR(T::class, 'parent_tag')]\n    public function parent() {}\n\n    #[UserRelationToOne(\n        T::class,\n        'other_tags'\n    )]\n    public function others() {}\n}";
 
     expect(describeSite(PhpDeclarationSites::of($aliased, 'user relation', 'tags', 'my_tags'), $aliased))->toBe('Key tags my_tags')
         ->and(describeSite(PhpDeclarationSites::of($aliased, 'row relation', 'parent', 'parent_tag'), $aliased))->toBe('Key parent parent_tag')
@@ -189,10 +189,10 @@ it('reads a relation\'s key given second to its attribute under an alias any kin
     expect(describeSite(PhpDeclarationSites::of($text, 'user relation', 'tags', 'my_tags'), $text))->toBe('Key tags my_tags')
         ->and(describeSite(PhpDeclarationSites::of($text, 'row relation', 'parent', 'parent_tag'), $text))->toBe('Key parent parent_tag');
 })->with([
-    'several classes in one use' => ['use Warrant\\Schema\\Relations\\UserRelation as UR, Warrant\\Schema\\Relations\\RowRelation as RR;'],
-    'a group in braces' => ['use Warrant\\Schema\\Relations\\{UserRelation as UR, UserRelationContext, RowRelation as RR};'],
-    'a group from further up' => ['use Warrant\\Schema\\{Relations\\UserRelation as UR, Relations\\RowRelation as RR};'],
-    'other letter case' => ["use warrant\\schema\\relations\\userrelation as UR;\nuse WARRANT\\SCHEMA\\RELATIONS\\ROWRELATION as RR;"],
+    'several classes in one use' => ['use Warrant\\Schema\\Relations\\UserRelationToMany as UR, Warrant\\Schema\\Relations\\RowRelationToOne as RR;'],
+    'a group in braces' => ['use Warrant\\Schema\\Relations\\{UserRelationToMany as UR, UserRelationContext, RowRelationToOne as RR};'],
+    'a group from further up' => ['use Warrant\\Schema\\{Relations\\UserRelationToMany as UR, Relations\\RowRelationToOne as RR};'],
+    'other letter case' => ["use warrant\\schema\\relations\\userrelationtomany as UR;\nuse WARRANT\\SCHEMA\\RELATIONS\\ROWRELATIONTOONE as RR;"],
 ]);
 
 it('reads no key given second to an attribute that is not a relation, under an alias of another class', function () {

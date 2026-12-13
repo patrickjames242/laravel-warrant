@@ -15,8 +15,8 @@ use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Conditions\Derived\DerivedCondition;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\UserRelation;
 use Warrant\Schema\Relations\UserRelationContext;
+use Warrant\Schema\Relations\UserRelationToOne;
 use Warrant\Schema\RuleTemplates\RuleTemplate;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
@@ -27,7 +27,7 @@ use Warrant\Schema\Types\Classes\RowlessSchema;
 | User relations: validation and expansion
 |--------------------------------------------------------------------------
 |
-| `for their <relation>` names a #[UserRelation] the text can see: one the
+| `for their <relation>` names a user relation the text can see: one the
 | schema the text was written in declares, or one a global schema declares.
 | Validation finds the relation, follows it to its target, and checks the
 | ability or predicate against that target, as it does for a schema named by
@@ -338,25 +338,25 @@ class UvDocSchema extends ModelSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[UserRelation(UvTeamSchema::class)]
+    #[UserRelationToOne(UvTeamSchema::class)]
     public function homeTeam(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));
     }
 
-    #[UserRelation(UvStraySchema::class)]
+    #[UserRelationToOne(UvStraySchema::class)]
     public function stray(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('stray_id'));
     }
 
-    #[UserRelation(UvSettingsSchema::class)]
+    #[UserRelationToOne(UvSettingsSchema::class)]
     public function settings(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }
 
-    #[UserRelation(UvGlobalSchema::class)]
+    #[UserRelationToOne(UvGlobalSchema::class)]
     public function theGlobal(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
@@ -369,7 +369,7 @@ class UvHidingSchema extends RowlessSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[UserRelation(UvDocSchema::class)]
+    #[UserRelationToOne(UvDocSchema::class)]
     public function team(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('team_id'), $c->userColumn('team_id'));
@@ -378,7 +378,7 @@ class UvHidingSchema extends RowlessSchema
 
 class UvGlobalSchema extends GlobalSchema
 {
-    #[UserRelation(UvTeamSchema::class)]
+    #[UserRelationToOne(UvTeamSchema::class)]
     public function team(UserRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->userColumn('team_id'));

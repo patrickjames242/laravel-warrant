@@ -76,7 +76,7 @@ snippet of it, and a log or Sentry says where it is. The message is the error
 alone:
 
 ```text
-Schema [time_offs] declares no row relation [blah]. Schema [time_offs] declares one row relation: [user]. A row relation is a #[RowRelation] method on TimeOffSchema.
+Schema [time_offs] declares no row relation [blah]. Schema [time_offs] declares one row relation: [user]. A row relation is a #[RowRelationToOne] or #[RowRelationToMany] method on TimeOffSchema.
 ```
 
 Warrant finds the file when it can show the file holds the text:
@@ -192,7 +192,9 @@ Thrown the first time a schema's user relations are reflected:
 - `User relation [%s::%s] must take exactly one parameter, a [Warrant\Schema\Relations\UserRelationContext].`
 - `Schema [%s] declares user relation [%s] more than once.`
 - `Schema [%s] declares [%s] as both a condition and a user relation; give them different names.`
-- `UserRelation key cannot be empty.`
+- `#[%s] key cannot be empty.`: the attribute's name, such as `UserRelationToMany`.
+- `Method [%s::%s] is marked #[UserRelation], which does not say how many rows it reaches; use #[UserRelationToOne] or #[UserRelationToMany].`: the abstract base written as an attribute. `#[RowRelation]` is refused the same way.
+- `Method [%s::%s] declares more than one user relation.`: a method marked both to one and to many.
 - `User relation [%s::%s] is named [%s], which rule text reads as a keyword or a literal. …`: a key, given or taken from the method's name, such as `their`, `all` or `null`. A row relation's key is refused the same way.
 
 Thrown the first time a schema is constructed, for a construct its type does not

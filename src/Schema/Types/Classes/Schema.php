@@ -134,9 +134,11 @@ abstract class Schema implements ISchema
 
         if (! $this instanceof IProvidesRowRelations) {
             foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-                if ($method->getAttributes(RowRelation::class) !== []) {
+                $relations = $method->getAttributes(RowRelation::class, ReflectionAttribute::IS_INSTANCEOF);
+
+                if ($relations !== []) {
                     throw $this->unprovided(
-                        sprintf('Method [%s::%s] is a #[RowRelation]', static::class, $method->getName()),
+                        sprintf('Method [%s::%s] is a #[%s]', static::class, $method->getName(), class_basename($relations[0]->getName())),
                         'rows',
                         'ModelSchema or QuerySchema',
                     );

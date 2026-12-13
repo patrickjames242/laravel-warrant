@@ -6,14 +6,15 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
 use Warrant\DSL\Lexing\Lexer;
 
 /**
- * Implements {@see IProvidesRowRelations} over the schema's `#[RowRelation]`
- * methods, read once per class.
+ * Implements {@see IProvidesRowRelations} over the schema's methods marked with
+ * a {@see RowRelation} attribute, read once per class.
  */
 trait ReflectsRowRelations
 {
@@ -72,7 +73,7 @@ trait ReflectsRowRelations
         $relations = [];
 
         foreach ((new ReflectionClass(static::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            $attributes = $method->getAttributes(RowRelation::class);
+            $attributes = $method->getAttributes(RowRelation::class, ReflectionAttribute::IS_INSTANCEOF);
 
             if ($method->isStatic() || $attributes === []) {
                 continue;
@@ -80,7 +81,7 @@ trait ReflectsRowRelations
 
             self::assertTakesOnlyTheContext($method);
 
-            $declared = $attributes[0]->newInstance();
+            $declared = self::declaredRowRelation($method, $attributes);
             $key = $declared->key ?? Str::snake($method->getName());
 
             if (Lexer::isReservedWord($key)) {
@@ -91,7 +92,7 @@ trait ReflectsRowRelations
                     static::class,
                     $method->getName(),
                     $key,
-                    'RowRelation',
+                    class_basename($declared),
                 ));
             }
 
@@ -103,10 +104,42 @@ trait ReflectsRowRelations
                 ));
             }
 
-            $relations[$key] = new RowRelationDefinition($key, $method->getName(), $declared->schema);
+            $relations[$key] = new RowRelationDefinition($key, $method->getName(), $declared->schema, $declared instanceof RowRelationToMany);
         }
 
         return $relations;
+    }
+
+    /**
+     * The relation $attributes declare on $method. Which attribute declares it
+     * says how many rows it reaches, so one that says neither, such as the
+     * RowRelation base, is refused, and so is a method declaring two.
+     *
+     * @param list<ReflectionAttribute<RowRelation>> $attributes
+     */
+    private static function declaredRowRelation(ReflectionMethod $method, array $attributes): RowRelation
+    {
+        if (count($attributes) > 1) {
+            throw new InvalidArgumentException(sprintf(
+                'Method [%s::%s] declares more than one row relation.',
+                static::class,
+                $method->getName(),
+            ));
+        }
+
+        $name = $attributes[0]->getName();
+
+        if ($name !== RowRelationToOne::class && $name !== RowRelationToMany::class) {
+            throw new InvalidArgumentException(sprintf(
+                'Method [%s::%s] is marked #[%s], which does not say how many rows it reaches; '
+                    .'use #[RowRelationToOne] or #[RowRelationToMany].',
+                static::class,
+                $method->getName(),
+                class_basename($name),
+            ));
+        }
+
+        return $attributes[0]->newInstance();
     }
 
     private static function assertTakesOnlyTheContext(ReflectionMethod $method): void

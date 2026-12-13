@@ -14,8 +14,8 @@ use Warrant\Schema\Abilities\Ability;
 use Warrant\Schema\Conditions\Derived\DerivedCondition;
 use Warrant\Schema\Conditions\Row\RowCondition;
 use Warrant\Schema\Conditions\Row\RowConditionContext;
-use Warrant\Schema\Relations\RowRelation;
 use Warrant\Schema\Relations\RowRelationContext;
+use Warrant\Schema\Relations\RowRelationToOne;
 use Warrant\Schema\Types\Classes\GlobalSchema;
 use Warrant\Schema\Types\Classes\ModelSchema;
 use Warrant\Schema\Types\Classes\RowlessSchema;
@@ -25,7 +25,7 @@ use Warrant\Schema\Types\Classes\RowlessSchema;
 | Row relations: validation and expansion
 |--------------------------------------------------------------------------
 |
-| `for its <relation>` names a #[RowRelation] of the schema the rule is for.
+| `for its <relation>` names a row relation of the schema the rule is for.
 | Validation finds the relation, follows it to its target, and checks the
 | ability or predicate against that target, as it does for a schema named by
 | key. Expansion reads a check(...) predicate against the same target.
@@ -243,25 +243,25 @@ class RvDocSchema extends ModelSchema
     #[Ability]
     public const VIEW = 'view';
 
-    #[RowRelation(RvFolderSchema::class)]
+    #[RowRelationToOne(RvFolderSchema::class)]
     public function folder(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('folder_id'));
     }
 
-    #[RowRelation(RvStraySchema::class)]
+    #[RowRelationToOne(RvStraySchema::class)]
     public function stray(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery->where($c->relatedColumn('id'), $c->ownColumn('stray_id'));
     }
 
-    #[RowRelation(RvSettingsSchema::class)]
+    #[RowRelationToOne(RvSettingsSchema::class)]
     public function settings(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;
     }
 
-    #[RowRelation(RvGlobalSchema::class)]
+    #[RowRelationToOne(RvGlobalSchema::class)]
     public function theGlobal(RowRelationContext $c): BuilderContract
     {
         return $c->relatedQuery;

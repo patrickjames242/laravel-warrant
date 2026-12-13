@@ -10,7 +10,7 @@ use Warrant\Schema\Conditions\UserRow;
 use Warrant\Support\StringableExpression;
 
 /**
- * What a `#[UserRelation]` method is handed: the related schema's rows, to narrow
+ * What a user relation method is handed: the related schema's rows, to narrow
  * to the ones related to the user, and a way to name a column of the related
  * rows or of the user's own row.
  *
