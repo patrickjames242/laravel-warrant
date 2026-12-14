@@ -78,6 +78,14 @@ Zed cannot fetch an unpushed commit. To try a grammar change locally, commit it,
 set the grammar's `repository` to `file:///absolute/path/to/laravel-warrant`
 and `rev` to that commit, and set both back before pushing.
 
+`icon_themes/warrant.json` is Zed's default icon theme with `.warrant` mapped to
+`icons/warrant.svg`. A theme that has no entry for a suffix gives the file the
+generic icon, so its `file_stems` and `file_suffixes` copy those of Zed's
+default theme, from `FILE_STEMS_BY_ICON_KEY` and `FILE_SUFFIXES_BY_ICON_KEY` in
+`crates/theme/src/icon_theme.rs` in the Zed repository. It defines only the
+`warrant` icon: Zed takes every other icon key from its default theme. When Zed
+maps new suffixes, copy them in again.
+
 To install it, run **zed: install dev extension** from the command palette and
 choose this directory. Zed builds the Rust with the `rustup` toolchain, adding
 the `wasm32-wasip2` target itself. Then:
@@ -106,7 +114,7 @@ commit submitted.
    [warrant]
    submodule = "extensions/warrant"
    path = "editors/zed"
-   version = "0.6.0"
+   version = "0.7.0"
    ```
 
 3. Open the pull request. `version` must match `extension.toml` and

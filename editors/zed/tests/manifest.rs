@@ -53,3 +53,18 @@ fn quotes_are_not_closed_inside_the_scopes_the_overrides_query_names() {
         }
     }
 }
+
+#[test]
+fn the_icon_theme_gives_the_language_s_files_the_warrant_icon() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let config = read("languages/warrant/config.toml");
+    let theme: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("icon_themes/warrant.json")).unwrap()).unwrap();
+    let theme = &theme["themes"][0];
+
+    for suffix in config["path_suffixes"].as_array().unwrap() {
+        let key = theme["file_suffixes"][suffix.as_str().unwrap()].as_str().unwrap();
+        let path = theme["file_icons"][key]["path"].as_str().unwrap();
+
+        assert!(root.join(path).is_file(), "{path} is not a file");
+    }
+}
