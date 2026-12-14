@@ -40,15 +40,6 @@ for documents {
 }
 ```
 
-Zed gives a file its icon from the icon theme in use, and an extension cannot add
-an icon to a theme it does not ship. So the extension ships an icon theme,
-**Zed (Default) + Warrant**: Zed's own icons, with the Warrant icon on `.warrant`
-files. Choose it with **icon theme selector: toggle**, or in `settings.json`:
-
-```json
-"icon_theme": "Zed (Default) + Warrant"
-```
-
 The body of an `@sql "..."` reference is highlighted as SQL when a SQL extension
 is installed, which no TextMate grammar can do:
 

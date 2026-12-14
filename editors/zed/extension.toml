@@ -1,9 +1,9 @@
 id = "warrant"
 name = "Warrant"
-version = "0.7.0"
+version = "0.6.0"
 schema_version = 1
 authors = ["Patrick Hanna"]
-description = "Language support for the Warrant authorization rule language: highlighting, plus diagnostics, hover, completion, go to definition, outline, quick fixes, formatting, usages and renaming from the Warrant language server, in .warrant files and inside PHP, and an icon theme that gives .warrant files the Warrant icon."
+description = "Language support for the Warrant authorization rule language: highlighting, plus diagnostics, hover, completion, go to definition, outline, quick fixes, formatting, usages and renaming from the Warrant language server, in .warrant files and inside PHP."
 repository = "https://github.com/patrickjames242/laravel-warrant"
 
 [lib]
