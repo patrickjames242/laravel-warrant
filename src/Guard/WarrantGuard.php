@@ -110,13 +110,15 @@ final class WarrantGuard
     }
 
     /**
+     * @param array<int, string>|null $onlyAbilities Ask about only these abilities
+     *   instead of every ability the schema declares.
      * @return array<int, string>
      */
-    public function abilities(Model|string|array $target, array $context = []): array
+    public function abilities(Model|string|array $target, array $context = [], ?array $onlyAbilities = null): array
     {
         [$schema, $rowTarget] = self::splitTarget($target);
 
-        return $this->forSchema($schema)->abilities($rowTarget, $context);
+        return $this->forSchema($schema)->abilities($rowTarget, $context, $onlyAbilities);
     }
 
     public function reachabilityOf(Model|ISchema|string $schema, string $ability): Reachability

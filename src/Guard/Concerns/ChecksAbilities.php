@@ -73,14 +73,18 @@ trait ChecksAbilities
     /**
      * The abilities the user holds for the given target (or with no target).
      *
+     * @param array<int, string>|null $onlyAbilities When given, ask about only
+     *   these abilities instead of every declared one, as
+     *   {@see selectAbilitiesInQuery} does. Each is still skipped, never thrown
+     *   for, when the context it requires is absent.
      * @return array<int, string>
      */
-    public function abilities(Model|string|int|array|null $target = null, array $context = []): array
+    public function abilities(Model|string|int|array|null $target = null, array $context = [], ?array $onlyAbilities = null): array
     {
         $target = $this->resolveCheckTarget($target);
 
         if ($target === null) {
-            return $this->getAbilitiesWithoutTarget(context: $context);
+            return $this->enumerateAbilitiesWithoutTarget($onlyAbilities, $context);
         }
 
         $this->assertSupportsTargetedChecks();
@@ -101,6 +105,7 @@ trait ChecksAbilities
         // hydrated row instead so the alias survives.
         $row = (array) $this->selectAbilitiesInQuery(
             query: $query,
+            onlyAbilities: $onlyAbilities,
             context: $context,
         )->first();
         $selectedAbilities = $row['abilities'] ?? null;

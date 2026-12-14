@@ -154,11 +154,13 @@ class WarrantManager
     }
 
     /**
+     * @param array<int, string>|null $onlyAbilities Ask about only these abilities
+     *   instead of every ability the schema declares.
      * @return array<int, string>
      */
-    public function abilities(Model|string|array $target, array $context = [], ?Authenticatable $user = null): array
+    public function abilities(Model|string|array $target, array $context = [], ?Authenticatable $user = null, ?array $onlyAbilities = null): array
     {
-        return $this->guard($user)->abilities($target, $context);
+        return $this->guard($user)->abilities($target, $context, $onlyAbilities);
     }
 
     public function reachabilityOf(Model|ISchema|string $schema, string $ability, ?Authenticatable $user = null): Reachability

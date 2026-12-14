@@ -26,7 +26,7 @@ Warrant::canAny(string|array $abilities, Model|string|array $target, array $cont
 Warrant::cannot(string|array $abilities, Model|string|array $target, array $context = [], ?Authenticatable $user = null): bool;
 Warrant::authorize(string|array $abilities, Model|string|array $target, array $context = [], ?Authenticatable $user = null): void;
 Warrant::authorizeAny(string|array $abilities, Model|string|array $target, array $context = [], ?Authenticatable $user = null): void;
-Warrant::abilities(Model|string|array $target, array $context = [], ?Authenticatable $user = null): array;
+Warrant::abilities(Model|string|array $target, array $context = [], ?Authenticatable $user = null, ?array $onlyAbilities = null): array;
 ```
 
 There is no `matchMode:` argument. ALL is `can`, ANY is `canAny`, and likewise

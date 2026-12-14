@@ -21,6 +21,14 @@ Warrant::abilities($document, ['workspace_id' => 'ws-1']);
 The list is in [ability declaration order](/schemas/abilities/), not sorted, so
 ordering the constants the way your UI reads is worth a moment.
 
+When the page needs only some of them, name those. The answer is the ones the user
+holds among them, in the order you named them, and the rest are never computed:
+
+```php
+Warrant::abilities($document, onlyAbilities: ['update', 'delete']);   // ['update']
+DocumentSchema::guard($user)->abilities($document, onlyAbilities: ['update']);
+```
+
 ## For every row of a list
 
 `selectUserAbilities` attaches a computed JSON column, so a list endpoint costs one
@@ -75,6 +83,7 @@ Eloquent accessor.
 ```php
 $document->loadUserAbilities();              // sets $document->abilities
 $document->loadUserAbilities($user, 'perms');
+$document->loadUserAbilities(onlyAbilities: ['update', 'delete']);
 ```
 
 ## What it compiles to

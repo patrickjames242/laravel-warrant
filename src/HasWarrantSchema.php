@@ -147,15 +147,18 @@ trait HasWarrantSchema
     /**
      * Compute the user's abilities for this row and set them as an attribute.
      *
+     * @param  array<int, string>|null  $onlyAbilities  Compute only these
+     *   abilities instead of the full set, as {@see scopeSelectUserAbilities} does.
      * @return array<int, string>
      */
     public function loadUserAbilities(
         ?Authenticatable $user = null,
         string $selectedAbilitiesKey = 'abilities',
-        array $context = []
+        ?array $onlyAbilities = null,
+        array $context = [],
     ): array
     {
-        $abilities = Warrant::forSchema(static::class, $user)->abilities($this, $context);
+        $abilities = Warrant::forSchema(static::class, $user)->abilities($this, $context, $onlyAbilities);
 
         $this->setAttribute($selectedAbilitiesKey, $abilities);
 

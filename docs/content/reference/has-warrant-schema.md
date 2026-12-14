@@ -80,6 +80,7 @@ in ability declaration order and needs a
 public function loadUserAbilities(
     ?Authenticatable $user = null,
     string $selectedAbilitiesKey = 'abilities',
+    ?array $onlyAbilities = null,
     array $context = [],
 ): array;   // computes, then setAttribute() on the instance
 ```

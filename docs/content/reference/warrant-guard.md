@@ -20,7 +20,7 @@ public function canAny(string|array $abilities, Model|string|array $target, arra
 public function cannot(string|array $abilities, Model|string|array $target, array $context = []): bool;
 public function authorize(string|array $abilities, Model|string|array $target, array $context = []): void;
 public function authorizeAny(string|array $abilities, Model|string|array $target, array $context = []): void;
-public function abilities(Model|string|array $target, array $context = []): array;
+public function abilities(Model|string|array $target, array $context = [], ?array $onlyAbilities = null): array;
 ```
 
 It also carries the schema-first reachability methods:
@@ -42,7 +42,7 @@ public function canAny(string|array $abilities, Model|string|int|null $target = 
 public function cannot(string|array $abilities, Model|string|int|null $target = null, array $context = []): bool;
 public function authorize(string|array $abilities, Model|string|int|null $target = null, array $context = []): void;
 public function authorizeAny(string|array $abilities, Model|string|int|null $target = null, array $context = []): void;
-public function abilities(Model|string|int|null $target = null, array $context = []): array;
+public function abilities(Model|string|int|null $target = null, array $context = [], ?array $onlyAbilities = null): array;
 
 public function schema(): IAbilitySchema;
 public function schemaKey(): string;

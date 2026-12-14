@@ -139,6 +139,7 @@ Warrant::canAny(['view', 'approve'], $document);
 Warrant::cannot('delete', $document);
 Warrant::authorize('update', $document);
 Warrant::abilities($document);
+Warrant::abilities($document, onlyAbilities: ['update']);
 Warrant::can('create', Document::class);
 Warrant::can('update', $document, ['workspace_id' => 'ws-1']);
 Warrant::can('update', $document, user: $other);

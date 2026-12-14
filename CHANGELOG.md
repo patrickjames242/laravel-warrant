@@ -4,6 +4,16 @@ Changes to the `laravel-warrant` package. Releases up to v4.3.4 are described in
 the [GitHub releases](https://github.com/patrickjames242/laravel-warrant/releases).
 The VS Code extension keeps its own changelog in `editors/vscode/CHANGELOG.md`.
 
+## Unreleased
+
+### Added
+
+- `Warrant::abilities()`, the guards' `abilities()` and `loadUserAbilities()`
+  take `onlyAbilities`, as `selectUserAbilities` does: a list of abilities to ask
+  about in place of every declared one. The answer is the ones the user holds
+  among them, in the order given; one whose required context is absent is
+  skipped, and one the schema does not declare is refused.
+
 ## 4.15.0 — 2026-12-13
 
 ### Added

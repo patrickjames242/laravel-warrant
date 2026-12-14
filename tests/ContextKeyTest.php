@@ -264,6 +264,16 @@ it('skips an ability missing its required context when enumerating no-target abi
     expect(Warrant::guard($user)->forSchema(ContextDocSchema::class)->abilities(null, ['workspace_id' => 'w-1', 'as_of_date' => '2026-01-01']))->toBe(['audit']);
 });
 
+it('skips a named ability missing its required context when listing abilities', function () {
+    $user = makeWarrantTestUser();
+    bindWarrantRuleSet(WarrantSyntax::parse('they can audit if in_workspace(@context workspace_id) they can view')->validateWithoutSchemas()->scopedTo('context_docs'));
+
+    $guard = Warrant::guard($user)->forSchema(ContextDocSchema::class);
+
+    expect($guard->abilities(null, ['workspace_id' => 'w-1'], onlyAbilities: ['audit']))->toBe([]);
+    expect($guard->abilities(null, ['workspace_id' => 'w-1', 'as_of_date' => '2026-01-01'], onlyAbilities: ['audit']))->toBe(['audit']);
+});
+
 it('skips an ability missing its required context in a per-row selection', function () {
     $user = makeWarrantTestUser();
     bindWarrantRuleSet(WarrantSyntax::parse('they can audit if in_workspace(@context workspace_id) they can view')->validateWithoutSchemas()->scopedTo('context_docs'));

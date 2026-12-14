@@ -240,16 +240,8 @@ trait BuildsAccessQueries
         array $context = []
     ): array
     {
-        /* Enumeration ($abilities === null): every declared ability the user holds,
-           skipping (never throwing) any whose per-ability required context is absent. */
         if ($abilities === null) {
-            $context = $this->contextPolicy()->resolveEffectiveContext($context);
-
-            $declared = $this->contextPolicy()->partitionAbilitiesByContext($this->schema->abilityNames(), $context)['satisfied'];
-
-            return $declared === []
-                ? []
-                : $this->runNoTargetAbilityQuery($declared, $context);
+            return $this->enumerateAbilitiesWithoutTarget(null, $context);
         }
 
         /* Explicit named abilities: a missing per-ability requirement throws, from
@@ -270,6 +262,29 @@ trait BuildsAccessQueries
         }
 
         return $allowedAbilities;
+    }
+
+    /**
+     * The abilities the user holds without a target, among $onlyAbilities when
+     * given and among every declared ability otherwise. An enumeration skips,
+     * never throws for, an ability whose per-ability required context is absent.
+     *
+     * @param array<int, string>|null $onlyAbilities
+     * @return array<int, string>
+     */
+    private function enumerateAbilitiesWithoutTarget(?array $onlyAbilities, array $context): array
+    {
+        $abilities = $onlyAbilities === null
+            ? $this->schema->abilityNames()
+            : $this->normalizeAbilities($onlyAbilities);
+
+        $context = $this->contextPolicy()->resolveEffectiveContext($context);
+
+        $satisfied = $this->contextPolicy()->partitionAbilitiesByContext($abilities, $context)['satisfied'];
+
+        return $satisfied === []
+            ? []
+            : $this->runNoTargetAbilityQuery($satisfied, $context);
     }
 
     /**
