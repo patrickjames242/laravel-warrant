@@ -12,6 +12,7 @@ use Warrant\Schema\Context\ReflectsRequiredContext;
 use Warrant\Schema\Denials\WarrantDenialContext;
 use Warrant\Schema\Denials\WarrantUngrantedContext;
 use Warrant\Schema\Types\Interfaces\IAbilitySchema;
+use Warrant\WarrantManager;
 
 /**
  * What every schema checks are made against shares: abilities, the schema's own
@@ -32,6 +33,28 @@ abstract class AbilitySchema extends Schema implements IAbilitySchema
     public static function guard(?Authenticatable $user = null): WarrantGuardForSchema
     {
         return Warrant::forSchema(static::class, $user);
+    }
+
+    /**
+     * Builds this schema's guard. A schema whose guard carries checks of its own
+     * overrides this to return a subclass of {@see WarrantGuardForSchema}, and
+     * narrows {@see guard()}'s return type to that subclass:
+     *
+     * ```php
+     * public function newGuard(string $schemaKey, Authenticatable $user, WarrantManager $manager): DocumentGuard
+     * {
+     *     return new DocumentGuard($this, $schemaKey, $user, $manager);
+     * }
+     *
+     * public static function guard(?Authenticatable $user = null): DocumentGuard
+     * {
+     *     return parent::guard($user);
+     * }
+     * ```
+     */
+    public function newGuard(string $schemaKey, Authenticatable $user, WarrantManager $manager): WarrantGuardForSchema
+    {
+        return new WarrantGuardForSchema($this, $schemaKey, $user, $manager);
     }
 
     /**

@@ -60,7 +60,14 @@ public static function guard(?Authenticatable $user = null): WarrantGuardForSche
 ```php
 public function rules(RuleProviderContext $context): mixed;   // default []; merged ahead of the provider's rules
 public function defaultContext(): array;                      // default []
+public function newGuard(string $schemaKey, Authenticatable $user, WarrantManager $manager): WarrantGuardForSchema;
+// default: a plain WarrantGuardForSchema
 ```
+
+Every guard for the schema comes from `newGuard()`, however it is reached. A
+schema whose guard carries checks of its own returns a subclass of
+`WarrantGuardForSchema` from it, and narrows `guard()` to match; see
+[Subclassing the guard](/reference/warrant-guard/#subclassing-the-guard).
 
 `rules()` answers with a rule set, a rule entry, a builder, rule text with or
 without bindings, or an iterable of those.

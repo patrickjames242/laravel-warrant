@@ -49,8 +49,7 @@ final class WarrantGuard
         /** @var IAbilitySchema $abilitySchema */
         $abilitySchema = $resolved->schema;
 
-        return $this->schemaGuards[$resolved->key] ??= new WarrantGuardForSchema(
-            $abilitySchema,
+        return $this->schemaGuards[$resolved->key] ??= $abilitySchema->newGuard(
             $resolved->key,
             $this->user,
             $this->manager,

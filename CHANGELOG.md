@@ -4,6 +4,16 @@ Changes to the `laravel-warrant` package. Releases up to v4.3.4 are described in
 the [GitHub releases](https://github.com/patrickjames242/laravel-warrant/releases).
 The VS Code extension keeps its own changelog in `editors/vscode/CHANGELOG.md`.
 
+## Unreleased
+
+### Added
+
+- A schema builds its own guard in `newGuard()`, which every way of reaching the
+  guard calls. `WarrantGuardForSchema` can be subclassed: a schema returns its
+  subclass from `newGuard()` and narrows `guard()`'s return type to it, so
+  checks a family of schemas shares live on the guard, as
+  `DocumentSchema::guard()->authorizePublishing($document)`.
+
 ## 4.15.1 — 2026-12-14
 
 ### Added

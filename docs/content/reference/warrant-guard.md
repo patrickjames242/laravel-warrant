@@ -58,6 +58,43 @@ $guard->can('update', 'doc-9');
 $guard->can('create');
 ```
 
+### Subclassing the guard
+
+A family of schemas that checks the same way can share a guard subclass carrying
+those checks, built from the guard's own methods. Each schema in the family
+builds it in `newGuard()`, and narrows `guard()` to return it, so the checks
+read as one call wherever the guard is reached:
+
+```php
+class DocumentGuard extends WarrantGuardForSchema
+{
+    /** Publishing $document, in the guard user's own team. */
+    public function authorizePublishing(Document $document): void
+    {
+        $this->authorize('publish', $document, ['team_id' => $this->user()->team_id]);
+    }
+}
+
+class DocumentSchema extends ModelSchema
+{
+    public function newGuard(string $schemaKey, Authenticatable $user, WarrantManager $manager): DocumentGuard
+    {
+        return new DocumentGuard($this, $schemaKey, $user, $manager);
+    }
+
+    public static function guard(?Authenticatable $user = null): DocumentGuard
+    {
+        return parent::guard($user);
+    }
+}
+
+DocumentSchema::guard()->authorizePublishing($document);
+```
+
+`Warrant::forSchema()` and `$user->warrant()->forSchema()` give the same
+subclass, built once per user guard. The subclass reaches its schema and user
+through `schema()` and `user()`.
+
 ### Query builders
 
 The `HasWarrantSchema` scopes delegate to these. These **do** take an

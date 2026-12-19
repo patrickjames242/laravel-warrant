@@ -35,8 +35,13 @@ use Warrant\WarrantManager;
  *  - {@see BuildsAccessQueries} — turning the rule set into SQL access predicates;
  *  - {@see DiagnosesDenials}    — turning a denied check into a message/exception;
  *  - {@see AnalyzesReachability}— the structural "could they ever?" analysis.
+ *
+ * A subclass adds checks a family of schemas shares, built from the methods
+ * here, and each schema in the family returns it from
+ * {@see IAbilitySchema::newGuard()}. It reaches the guard's schema and user
+ * through {@see schema()} and {@see user()}.
  */
-final class WarrantGuardForSchema
+class WarrantGuardForSchema
 {
     use ReadsAbilitySchema;
     use ChecksAbilities;
